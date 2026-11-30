@@ -6,6 +6,7 @@ import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
 import { buildYear, playerSheet } from './year.js';
 import { computeGazette } from './gazette.js';
+import { loadWeather, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE, TZ } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -23,7 +24,7 @@ const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Val
 const S = {
   screen: 'loading', code: ls.getItem('golf.code') || '', actor: ls.getItem('golf.actor') || '',
   players: [], rounds: [], roundId: null, data: null, view: null, groupIdx: 0, hole: 1, online: true, toast: '', error: '',
-  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], gaz: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
+  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], gaz: null, weather: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
@@ -67,6 +68,7 @@ async function openHome() {
   await loadGazettes();
   await refreshPush();
   go('home');
+  loadWeatherCard();
   flush();
 }
 
@@ -169,8 +171,31 @@ function screenHome() {
   const today = localDate();
   const list = S.rounds.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
-  return `${pollCard()}${gazetteTeaser()}${pushCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
+  return `${weatherCard()}${pollCard()}${gazetteTeaser()}${pushCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
+}
+
+// ------------------------------------------------------------------ Météo du jour (Open-Meteo)
+const weatherCourse = () => S.rounds.find(r => r.played_on === localDate())?.course_id || S.poll?.course_id || DEFAULT_COURSE;
+async function loadWeatherCard() {
+  const cid = weatherCourse(), w = S.weather;
+  if (w && w.courseId === cid && Date.now() - w.at < 20 * 60000) return;
+  const next = await loadWeather(cid);
+  if (next) S.weather = next;
+  if (S.screen === 'home') render();
+}
+
+function weatherCard() {
+  const w = S.weather; if (!w) return '';
+  const hourNow = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: TZ }));
+  const arrow = (dir, cls = '') => `<span class="arr ${cls}" style="transform:rotate(${arrowRotation(dir)}deg)" aria-hidden="true">↑</span>`;
+  const [ico, label] = sky(w.now.code), f = windFrom(w.now.dir);
+  const slots = w.slots.map(x => `<div class="wxs ${x.hour + 2 <= hourNow ? 'past' : ''}"><small>${x.hour}h</small><span class="wxi">${sky(x.code)[0]}</span><b>${x.temp}°</b><span class="wxw">${arrow(x.dir, 'sm')}${x.speed}</span>${x.rain != null && x.rain >= 30 ? `<small class="rain">💧${x.rain}%</small>` : '<small>&nbsp;</small>'}</div>`).join('');
+  return `<div class="card wx"><h3>Météo du jour · ${esc(w.place)}</h3>
+    <div class="wxnow"><span class="wxbig">${ico}</span><span><b class="wxt">${w.now.temp}°C</b><br><small>${esc(label)}</small></span>
+      <span class="wxwind">${arrow(w.now.dir, 'big')}<span><b>${w.now.speed} km/h</b><br><small>vent ${windForce(w.now.speed)} · du ${esc(f.name)} (${f.short})<br>rafales ${w.now.gust} km/h</small></span></span></div>
+    ${slots ? `<div class="wxrow">${slots}</div>` : ''}
+    <p class="small">La flèche indique où souffle le vent. Prévision pour la zone du golf (vitesses en km/h). <a href="https://open-meteo.com/" target="_blank" rel="noopener">Données Open-Meteo</a></p></div>`;
 }
 
 // ------------------------------------------------------------------ La Gazette

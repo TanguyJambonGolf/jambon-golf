@@ -111,3 +111,16 @@ input[type=text], input[type=email], input[type=password], input[type=date], inp
 .gaz { border-left:4px solid var(--pink); }
 .fld textarea { margin-top:4px; width:100%; max-width:none; padding:11px; font:inherit; line-height:1.45; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:inherit; box-sizing:border-box; resize:vertical; }
 nav button { font-size:14px; }
+
+/* Météo du jour */
+.wx { border-left:4px solid var(--navy, #14213D); }
+.wxnow { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:6px 0 10px; }
+.wxbig { font-size:42px; line-height:1; }
+.wxt { font-size:26px; }
+.wxwind { display:flex; align-items:center; gap:10px; margin-left:auto; }
+.arr { display:inline-block; font-weight:700; line-height:1; transition:transform .3s; }
+.arr.big { font-size:34px; color:var(--pinktext); } .arr.sm { font-size:14px; margin-right:2px; color:var(--pinktext); }
+.wxrow { display:flex; justify-content:space-between; gap:6px; padding:8px 0; border-top:1px solid var(--line); }
+.wxs { display:flex; flex-direction:column; align-items:center; gap:2px; flex:1; font-size:14px; } .wxs.past { opacity:.45; }
+.wxs .wxi { font-size:22px; } .wxw { font-size:13px; white-space:nowrap; } .rain { color:var(--pinktext); }
+.wx a { color:var(--pinktext); } .wxwind { margin-left:0; }
