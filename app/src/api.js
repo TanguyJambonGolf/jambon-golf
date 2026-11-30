@@ -158,6 +158,7 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
     patchGroup: (id, values) => patch('groups', `id=eq.${id}`, values),
     async addGuest(name, code) { return (await insert('players', [{ display_name: name, code, is_guest: true }]))[0]; },
     setGross: card => rpc('set_gross_card', { p_card: card }),
+    setMyGross: (card, code, actor) => rpc('set_my_gross', { p_code: code, p_actor: actor, p_card: card }),
     resetGross: (card, reason) => rpc('admin_reset_gross', { p_card: card, p_reason: reason }),
     adminCardStatus: (card, status) => patch('cards', `id=eq.${card}`, { status }),
     setRoundStatus: (id, status) => patch('rounds', `id=eq.${id}`, { status }),

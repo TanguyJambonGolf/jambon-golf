@@ -335,7 +335,13 @@ function screenRecap() {
     const cells = t.perHole.map(p => `<span class="cell ${p.done ? '' : 'empty'}"><i>${p.hole}</i>${p.pickup ? '✗' : p.strokes == null ? '·' : `<span class="sc ${scoreMark(p.strokes - p.par)}">${p.strokes}</span>`}</span>`).join('');
     const ed = canEdit(v, S.actor, m, adm);
     let act = '';
-    if (m.status === 'validee') act = `<p class="note">Validée${m.validatedBy ? ' par ' + esc(m.validatedBy) : ''}. Scores verrouillés.</p>`;
+    if (m.status === 'validee') {
+      act = `<p class="note">Validée${m.validatedBy ? ' par ' + esc(m.validatedBy) : ''}. Scores verrouillés.</p>`;
+      if (m.playerId === S.actor && !S.players.find(x => x.id === m.playerId)?.is_guest) {
+        act += m.mode === 'gross' ? '<p class="note"><b>Cette carte compte en brut</b> (ta carte gross).</p>'
+          : `<p class="note">Cette carte compte en <b>net</b>.</p><button class="secondary" data-act="my-gross" data-card="${esc(m.cardId)}">Compter cette carte en brut</button>`;
+      }
+    }
     else {
       if (m.status === 'en_cours' && ed) act = `<button class="primary" data-act="status" data-card="${esc(m.cardId)}" data-st="a_verifier" ${t.complete ? '' : 'disabled'}>${t.complete ? 'Passer à vérifier' : 'Il manque ' + (18 - t.played) + ' trou(s)'}</button>`;
       if (m.status === 'a_verifier') {
@@ -379,7 +385,8 @@ function screenSheet() {
     const tags = [c.mode === 'gross' && !c.replaced ? '<span class="tag gross">Gross</span>' : '', c.replaced ? '<span class="tag">Remplacée</span>' : '', sh.counted.has(c.id) ? '<span class="tag ok">Retenue</span>' : '',
       c.status !== 'validee' ? `<span class="tag warn">${STATUS[c.status]}</span>` : ''].join('');
     const act = adm && !c.imported && c.status === 'validee' && !p.is_guest && !(c.mode === 'gross' && !c.replaced) && !c.replaced ? `<button class="link" data-act="setgross" data-card="${esc(c.id)}">Définir comme carte gross</button>` : '';
-    return `<div class="row col"><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}</div>${act}</div>`;
+    const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter cette carte en brut</button>` : '';
+    return `<div class="row col"><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}</div>${act}${mine}</div>`;
   }).join('');
   return `<button class="link" data-act="ranking">‹ Classement</button>
     <div class="card"><h2>${esc(p.display_name)}</h2>${p.is_guest ? '<p class="note">Invité : pas de classement annuel.</p>' : `<p><b>${sh.row ? sh.row.total : 0} pts</b> · rang ${sh.row ? sh.row.rank : '-'}</p>
@@ -802,6 +809,10 @@ const actions = {
   'push-off': () => disablePush(),
   'notify-test': () => sendNotify('test'),
   'sync-index': () => syncIndex(),
+  'my-gross': el => {
+    if (!window.confirm('Cette carte devient ta carte brut : elle sort définitivement du classement net. Ta carte brut actuelle, s\'il y en a une, est remplacée et ne revient jamais au net. Confirmer ?')) return;
+    adminDo(() => api.setMyGross(el.dataset.card, S.code, S.actor), async () => { toast('Carte comptée en brut.'); await loadYear(); if (S.roundId) await reloadRound?.(); render(); });
+  },
   'notify-draw': () => sendNotify('draw', { round_id: S.roundId }),
   'notify-poll': el => sendNotify(el.dataset.t),
   contacts: async () => { try { S.courses = await api.courses(); await loadContacts(); } catch (e) { return toast(e.message); } go('contacts'); },

@@ -180,6 +180,13 @@ export async function createDemoApi(storage) {
       }
       c.mode = 'gross'; c.excluded_from_net = true; c.replaced = false; save();
     },
+    async setMyGross(cardId) {
+      const c = cardOf(cardId), pa = partOf(c);
+      if (c.status !== 'validee') throw fail('La carte doit d\'abord être validée');
+      if (c.mode === 'gross') throw fail('Cette carte est déjà ta carte gross');
+      for (const o of st.cards) { const op = partOf(o); if (op.player_id === pa.player_id && o.mode === 'gross' && !o.replaced && o.id !== cardId) Object.assign(o, { replaced: true, excluded_from_net: true }); }
+      Object.assign(c, { mode: 'gross', excluded_from_net: true, replaced: false }); save();
+    },
     async resetGross(cardId, reason) {
       needAdmin(); if (!String(reason || '').trim()) throw fail('Motif obligatoire');
       Object.assign(cardOf(cardId), { mode: 'net', excluded_from_net: false, replaced: false }); save();
