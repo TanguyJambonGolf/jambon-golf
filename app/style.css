@@ -105,3 +105,9 @@ input[type=text], input[type=email], input[type=password], input[type=date], inp
 .m-dbl { border:1.5px solid currentColor; border-radius:2px; box-shadow:0 0 0 1.5px var(--surface2), 0 0 0 2.7px currentColor; }
 .legend { font-size:13px; color:var(--muted); text-align:center; line-height:2.2; margin:14px 0; } .legend .sc { color:var(--t); margin:0 4px; }
 .cells { gap:5px; } .cell { padding:4px 0; }
+
+/* La Gazette */
+.pre { white-space:pre-line; line-height:1.5; }
+.gaz { border-left:4px solid var(--pink); }
+.fld textarea { margin-top:4px; width:100%; max-width:none; padding:11px; font:inherit; line-height:1.45; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:inherit; box-sizing:border-box; resize:vertical; }
+nav button { font-size:14px; }

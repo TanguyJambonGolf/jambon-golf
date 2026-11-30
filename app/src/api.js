@@ -174,6 +174,13 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
       if (!answer) return call(`poll_answers?poll_id=eq.${poll_id}&player_id=eq.${player_id}`, { method: 'DELETE' });
       return call('poll_answers?on_conflict=poll_id,player_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify([{ poll_id, player_id, answer }]) });
     },
+    // La Gazette : les joueurs ne voient que les gazettes publiées (règle de sécurité de la base), l'admin voit aussi les brouillons
+    gazettes: () => get('gazette?select=*,rounds(played_on,courses(name))&order=created_at.desc&limit=40'),
+    async saveGazette({ round_id, title, body, data }) {
+      return (await call('gazette?on_conflict=round_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify([{ round_id, title, body, data }]) }))[0];
+    },
+    setGazetteStatus: (round_id, status) => patch('gazette', `round_id=eq.${round_id}`, { status, published_at: status === 'publiee' ? new Date().toISOString() : null }),
+    deleteGazette: round_id => call(`gazette?round_id=eq.${round_id}`, { method: 'DELETE' }),
     setSetting: (key, value) => call('settings?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ key, value }]) }),
     setMemberCode: code => rpc('admin_set_member_code', { p_code: code }),
     auditLog: () => get('audit_log?select=at,actor,table_name,action,record&order=at.desc&limit=100'),

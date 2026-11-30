@@ -5,6 +5,7 @@ import { createDemoApi } from './demo.js';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
 import { buildYear, playerSheet } from './year.js';
+import { computeGazette } from './gazette.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -22,7 +23,7 @@ const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Val
 const S = {
   screen: 'loading', code: ls.getItem('golf.code') || '', actor: ls.getItem('golf.actor') || '',
   players: [], rounds: [], roundId: null, data: null, view: null, groupIdx: 0, hole: 1, online: true, toast: '', error: '',
-  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
+  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], gaz: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
@@ -56,11 +57,14 @@ async function loadPoll() {
   } catch { /* le sondage n'est pas essentiel */ }
 }
 
+async function loadGazettes() { try { S.gazettes = await api.gazettes(); } catch { /* la Gazette n'est pas essentielle */ } }
+
 async function openHome() {
   S.roundId = null;
   try { S.rounds = await api.rounds(); S.online = true; }
   catch { S.online = false; }
   await loadPoll();
+  await loadGazettes();
   await refreshPush();
   go('home');
   flush();
@@ -122,7 +126,7 @@ setInterval(() => { if (['round', 'hole', 'recap'].includes(S.screen)) (queue.si
 function render() {
   const y = window.scrollY;
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
-    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts }[S.screen];
+    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit }[S.screen];
   const showNav = !['loading', 'nocode', 'offline', 'who', 'hole', 'recap'].includes(S.screen);
   $app.innerHTML = header() + `<main class="${showNav ? 'withnav' : ''}">${fn()}</main>` + (showNav ? nav() : '') + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '');
   window.scrollTo(0, y);
@@ -137,9 +141,9 @@ function header() {
 }
 
 function nav() {
-  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet'].includes(S.screen) ? 'ranking' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
+  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
   const b = (id, label, act) => `<button class="${tab === id ? 'sel' : ''}" data-act="${act}">${label}</button>`;
-  return `<nav>${b('rounds', 'Journées', 'home')}${b('ranking', 'Classement', 'ranking')}${b('admin', 'Admin', 'admin')}</nav>`;
+  return `<nav>${b('rounds', 'Journées', 'home')}${b('ranking', 'Classement', 'ranking')}${b('gazette', 'Gazette', 'gaz-list')}${b('admin', 'Admin', 'admin')}</nav>`;
 }
 
 function screenOffline() {
@@ -165,9 +169,57 @@ function screenHome() {
   const today = localDate();
   const list = S.rounds.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
-  return `${pollCard()}${pushCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
+  return `${pollCard()}${gazetteTeaser()}${pushCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
+
+// ------------------------------------------------------------------ La Gazette
+const gazDate = g => (g.rounds?.played_on ? fmtDate(g.rounds.played_on) : '');
+const published = () => S.gazettes.filter(g => g.status === 'publiee').sort((a, b) => ((a.published_at || '') < (b.published_at || '') ? 1 : -1));
+
+function gazetteTeaser() {
+  const g = published()[0];
+  if (!g) return '';
+  const first = String(g.body).split('\n\n')[0];
+  return `<div class="card gaz"><h3>📰 La Gazette</h3><b>${esc(g.title)}</b><br><small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}</small>
+    <p class="pre">${esc(first)}</p><button class="secondary" data-act="gaz-list">Lire la Gazette</button></div>`;
+}
+
+function screenGazette() {
+  const adm = isAdmin();
+  const list = (adm ? S.gazettes.slice() : published()).map(g => `<div class="card gaz"><h3>${esc(g.title || 'Gazette')}</h3>
+      <small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}${g.status === 'publiee' ? '' : ' · <span class="tag warn">Brouillon</span>'}</small>
+      <p class="pre">${esc(g.body)}</p>${adm ? `<button class="secondary" data-act="gaz-edit" data-id="${esc(g.round_id)}">Modifier</button>` : ''}</div>`).join('');
+  return `<h2>La Gazette de la ligue</h2>${list || '<div class="card"><p>Pas encore de Gazette. La première paraîtra après la prochaine journée.</p></div>'}
+    ${adm ? '<p class="note">Pour créer la Gazette d\'une journée : Journées, ouvrir la journée, « Gérer la journée (admin) », « Gazette de cette journée ».</p>' : ''}`;
+}
+
+function screenGazEdit() {
+  if (!isAdmin()) return screenAdminLogin();
+  const G = S.gaz; if (!G) return '<p class="center">Chargement…</p>';
+  const d = G.data || {}, pub = G.status === 'publiee';
+  return `<button class="link" data-act="gaz-list">‹ Gazette</button><h2>Gazette${G.date ? ' · ' + esc(fmtDate(G.date)) : ''}</h2>
+    ${d.unvalidated ? `<p class="err">⚠ ${d.unvalidated} carte(s) pas encore validée(s) : elles ne comptent pas encore au classement général. Valide-les, puis « Régénérer le texte ».</p>` : ''}
+    <div class="card"><p class="small">Texte écrit automatiquement à partir des résultats. Tu peux le modifier librement avant de publier. ${pub ? '<b>Cette Gazette est publiée.</b>' : 'Elle n\'est visible que par toi tant qu\'elle n\'est pas publiée.'}</p>
+      <label class="fld">Titre<input type="text" id="gaz-title" data-act="gaz-field" value="${esc(G.title)}"></label>
+      <label class="fld">Texte<textarea id="gaz-body" data-act="gaz-field" rows="14">${esc(G.body)}</textarea></label>
+      ${pub ? `<button class="primary" data-act="gaz-save">Enregistrer les modifications</button><button class="secondary" data-act="gaz-renotify">Renvoyer la notification à tous</button><button class="secondary" data-act="gaz-unpublish">Retirer (repasser en brouillon)</button>`
+        : `<button class="primary" data-act="gaz-publish">Publier et prévenir tout le monde</button><button class="secondary" data-act="gaz-save">Enregistrer le brouillon</button>`}
+      <button class="secondary" data-act="gaz-regen">Régénérer le texte automatique</button>
+      ${G.saved ? '<button class="link" data-act="gaz-delete">Supprimer cette Gazette</button>' : ''}</div>`;
+}
+
+async function makeGazette(roundId, playedOn) {
+  const y = +String(playedOn).slice(0, 4);
+  const year = buildYear(await api.year(y), S.players, y);
+  return computeGazette({ year, players: S.players, roundId });
+}
+
+const syncGaz = () => {
+  if (!S.gaz) return;
+  const t = document.getElementById('gaz-title'), b = document.getElementById('gaz-body');
+  if (t) S.gaz.title = t.value; if (b) S.gaz.body = b.value;
+};
 
 function memberLine(m) {
   return `<span><b>${esc(m.name)}</b>${m.isGuest ? ' <small>(invité)</small>' : ''}<br><small>HJ ${m.hj} · ${m.tee ? esc(m.tee.name) : ''} · ${STATUS[m.status]}</small></span>
@@ -633,6 +685,7 @@ function screenAdminRound() {
       <button class="link" data-act="remove-part" data-id="${esc(m.participationId)}" ${m.totals.played ? 'disabled' : ''}>Retirer du tirage${m.totals.played ? ' (des scores existent)' : ''}</button></div>`;
   }).join('');
   return `<button class="link" data-act="round-back">‹ Journée</button><h2>Gérer la journée</h2><p class="small">${esc(fmtDate(v.round.played_on))} · ${esc(v.course.name)}</p>${blocks}
+    <div class="card"><button class="secondary" data-act="gaz-open">📰 Gazette de cette journée</button></div>
     <div class="card">${v.round.status === 'terminee' ? '<button class="secondary" data-act="round-status" data-st="en_cours">Rouvrir la journée</button>' : '<button class="primary" data-act="round-status" data-st="terminee">Terminer la journée</button>'}</div>`;
 }
 
@@ -669,6 +722,36 @@ const setScore = (m, sc) => addOp({ type: 'score', card: m.cardId, hole: S.hole,
 const reloadRound = async () => { await refresh(); };
 
 const actions = {
+  'gaz-list': async () => { await loadGazettes(); go('gazette'); },
+  'gaz-open': () => adminDo(async () => {
+    const v = S.view, ex = S.gazettes.find(g => g.round_id === v.round.id);
+    if (ex) { S.gaz = { ...ex, date: v.round.played_on, saved: true }; return; }
+    const g = await makeGazette(v.round.id, v.round.played_on);
+    if (!g) throw new Error('Pas assez de cartes pour faire une Gazette (il faut au moins 2 joueurs avec des scores).');
+    S.gaz = { round_id: v.round.id, status: 'brouillon', title: g.title, body: g.body, data: g.data, date: v.round.played_on, saved: false };
+  }, async () => { if (S.gaz) go('gazEdit'); }),
+  'gaz-edit': el => { const g = S.gazettes.find(x => x.round_id === el.dataset.id); if (!g) return; S.gaz = { ...g, date: g.rounds?.played_on, saved: true }; go('gazEdit'); },
+  'gaz-save': () => { syncGaz(); return adminDo(async () => { await api.saveGazette(S.gaz); S.gaz.saved = true; await loadGazettes(); }, async () => { toast(S.gaz.status === 'publiee' ? 'Modifications enregistrées' : 'Brouillon enregistré'); }); },
+  'gaz-publish': () => {
+    syncGaz();
+    if (!S.gaz.body.trim()) return toast('Le texte est vide.');
+    if (!window.confirm('Publier la Gazette et envoyer une notification à tous les joueurs abonnés ?')) return;
+    return adminDo(async () => {
+      await api.saveGazette(S.gaz); await api.setGazetteStatus(S.gaz.round_id, 'publiee'); S.gaz.status = 'publiee'; S.gaz.saved = true;
+      await loadGazettes();
+    }, async () => { await sendNotify('gazette', { round_id: S.gaz.round_id }); go('gazette'); });
+  },
+  'gaz-renotify': () => { if (window.confirm('Renvoyer la notification à tous les joueurs abonnés ?')) sendNotify('gazette', { round_id: S.gaz.round_id }); },
+  'gaz-unpublish': () => adminDo(async () => { await api.setGazetteStatus(S.gaz.round_id, 'brouillon'); S.gaz.status = 'brouillon'; await loadGazettes(); }, async () => { toast('Gazette retirée : elle est repassée en brouillon.'); }),
+  'gaz-regen': () => {
+    if (!window.confirm('Remplacer le titre et le texte par une nouvelle version automatique ? Tes modifications seront perdues.')) return;
+    return adminDo(async () => {
+      const g = await makeGazette(S.gaz.round_id, S.gaz.date);
+      if (!g) throw new Error('Pas assez de cartes pour faire une Gazette.');
+      Object.assign(S.gaz, { title: g.title, body: g.body, data: g.data });
+    }, async () => { render(); toast('Texte régénéré (pense à enregistrer).'); });
+  },
+  'gaz-delete': () => { if (window.confirm('Supprimer définitivement cette Gazette ?')) adminDo(async () => { await api.deleteGazette(S.gaz.round_id); S.gaz = null; await loadGazettes(); }, async () => go('gazette')); },
   'push-on': () => enablePush(),
   'push-off': () => disablePush(),
   'notify-test': () => sendNotify('test'),
@@ -772,6 +855,7 @@ const actions = {
 
 // champs (select / input / case) : déclenchés au changement
 const changes = {
+  'gaz-field': () => syncGaz(),
   'contact-set': el => adminDo(async () => {
     const id = el.dataset.c, cur = S.contacts[id] || {};
     const val = { ...cur, [el.dataset.f]: el.value.trim() };
@@ -813,12 +897,12 @@ const changes = {
 
 $app.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (!el || el.matches('select,input') || el.disabled) return;
+  if (!el || el.matches('select,input,textarea') || el.disabled) return;
   if (actions[el.dataset.act]) actions[el.dataset.act](el);
 });
 $app.addEventListener('change', e => {
   const el = e.target.closest('[data-act]');
-  if (el && el.matches('select,input') && changes[el.dataset.act]) changes[el.dataset.act](el);
+  if (el && el.matches('select,input,textarea') && changes[el.dataset.act]) changes[el.dataset.act](el);
 });
 
 window.__golf = { S, render, get api() { return api; }, get queue() { return queue; } };   // utile pour les tests

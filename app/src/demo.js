@@ -197,6 +197,21 @@ export async function createDemoApi(storage) {
       save();
     },
     async setRoundStatus(id, status) { needAdmin(); st.rounds.find(r => r.id === id).status = status; save(); },
+    async gazettes() {
+      const list = (st.gazette || []).filter(g => st.admin || g.status === 'publiee');
+      return clone(list).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(g => { const r = st.rounds.find(x => x.id === g.round_id); return { ...g, rounds: r ? { played_on: r.played_on, courses: { name: courseOf(r.course_id).name } } : null }; });
+    },
+    async saveGazette({ round_id, title, body, data }) {
+      needAdmin(); st.gazette = st.gazette || [];
+      let g = st.gazette.find(x => x.round_id === round_id);
+      if (!g) { g = { round_id, status: 'brouillon', created_at: new Date().toISOString(), published_at: null }; st.gazette.push(g); }
+      Object.assign(g, { title, body, data }); save(); return clone(g);
+    },
+    async setGazetteStatus(round_id, status) {
+      needAdmin(); const g = (st.gazette || []).find(x => x.round_id === round_id); if (!g) throw fail('Gazette introuvable');
+      g.status = status; g.published_at = status === 'publiee' ? new Date().toISOString() : null; save();
+    },
+    async deleteGazette(round_id) { needAdmin(); st.gazette = (st.gazette || []).filter(x => x.round_id !== round_id); save(); },
     async setSetting(key, value) { needAdmin(); st.settings[key] = value; save(); },
     async setMemberCode() { needAdmin(); },
     async auditLog() { return []; },
