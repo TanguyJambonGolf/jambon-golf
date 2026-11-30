@@ -53,7 +53,7 @@ test('météo : seules les heures de jeu sont retenues et résumées', () => {
   assert.equal(windowForecast({ hours: [] }, { from: 7, to: 12 }), null);
 });
 
-test('météo : la date visée est celle de la prochaine partie, pas celle d'aujourd'hui', () => {
+test('météo : la date visée est celle de la prochaine partie', () => {
   const w = parseWeather(sample);
   const other = { hours: [...w.hours, ...w.hours.map(h => ({ ...h, date: '2027-01-15', temp: h.temp + 5 }))] };
   assert.deepEqual(windowForecast(other, { from: 7, to: 12 }, '2027-01-14').temp, [24, 26]);
