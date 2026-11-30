@@ -269,8 +269,8 @@ function screenRound() {
   const par = v.holes.reduce((a, h) => a + h.par, 0);
   const idx = g.members.map(m => {
     const ed = canEdit(v, S.actor, m, adm);
-    return `<label class="ne"><span>${esc(m.name)}<br><small>${m.index > 0 ? 'HJ ' + m.hj : '⚠ index à saisir'}</small></span>
-      <input type="number" inputmode="decimal" step="0.1" min="-10" max="54" value="${m.index > 0 ? m.index : ''}" placeholder="index" data-act="index" data-part="${esc(m.participationId)}" data-par="${par}" ${ed ? '' : 'disabled'}></label>`;
+    return `<label class="ne"><span>${esc(m.name)}<br><small>${m.index > 0 ? 'HJ ' + m.hj : (adm ? '⚠ index à saisir' : '⚠ index manquant : voir l\'admin')}</small></span>
+      <input type="number" inputmode="decimal" step="0.1" min="-10" max="54" value="${m.index > 0 ? m.index : ''}" placeholder="index" data-act="index" data-part="${esc(m.participationId)}" data-par="${par}" ${ed && adm ? '' : 'disabled'}></label>`;
   }).join('');
   return `<button class="link" data-act="home">‹ Journées</button>
     <div class="card"><h2>${esc(v.course.name)}</h2><p>${esc(fmtDate(v.round.played_on))}</p>
@@ -282,7 +282,7 @@ function screenRound() {
     ${adm ? '<button class="secondary" data-act="admin-round">Gérer la journée (admin)</button>' : ''}</div>
     <div class="card"><h3>Tirage du jour</h3>${v.groups.map(gr => `<div class="dl ${gr.members.some(m => m.playerId === S.actor) ? 'mine' : ''}"><b>${esc(gr.teeTime ? String(gr.teeTime).slice(0, 5) : '--:--')}</b> <span>Groupe ${gr.number}</span><br><small>${gr.members.map(m => esc(m.name) + (m.isGuest ? ' (invité)' : '')).join(' · ')}</small></div>`).join('')}
       ${adm ? `<button class="secondary" data-act="share-open">Partager en images (WhatsApp)</button>${golfSendBlock(v)}` : ''}</div>
-    ${mine || adm ? `<div class="card"><h3>Index officiel du jour (groupe ${g.number})</h3><p class="small">À vérifier avant de partir. Le handicap de jeu se recalcule tout seul.</p>${idx}</div>` : ''}
+    ${mine || adm ? `<div class="card"><h3>Index officiel du jour (groupe ${g.number})</h3><p class="small">${adm ? 'Index MGF, mis à jour automatiquement chaque jeudi matin. Tu peux le corriger ici (admin). Le handicap de jeu se recalcule tout seul.' : 'Index officiel MGF, mis à jour automatiquement chaque jeudi matin. Il n\'est pas modifiable ici.'}</p>${idx}</div>` : ''}
     <div class="card"><h3>Classement du jour ${done ? '' : '(provisoire)'}</h3>${rank || '<p>Pas encore de score.</p>'}</div>
     ${v.par3.length ? `<div class="card"><h3>Nearest</h3>${nearest}</div>` : ''}`;
 }
