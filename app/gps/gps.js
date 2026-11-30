@@ -4,8 +4,11 @@ import { CONFIG } from '../config.js';
 import { CLUBS, shotDistances, clubStats } from './calc.js?v=1';
 
 const ls = window.localStorage, $app = document.getElementById('app');
-const code = ls.getItem('golf.code') || CONFIG.groupCode || '', actor = ls.getItem('golf.actor') || '';
-const KEY = 'gps.shots.' + actor;
+const code = ls.getItem('golf.code') || CONFIG.groupCode || '';
+let actor = ls.getItem('golf.actor') || ls.getItem('gps.actor') || '';   // l'appli installée sur l'écran d'accueil et Safari ne partagent pas leur mémoire : on peut donc choisir son nom ici
+let KEY = 'gps.shots.' + actor;
+let players = null;
+window.addEventListener('error', e => { $app.insertAdjacentHTML('afterbegin', `<p style="padding:12px;color:#c00">Erreur : ${String(e.message).replace(/</g, '&lt;')}</p>`); });
 const day = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);   // jour à Maurice
 let shots = []; try { shots = JSON.parse(ls.getItem(KEY) || '[]'); } catch { /* neuf */ }
 const save = () => ls.setItem(KEY, JSON.stringify(shots));
@@ -86,8 +89,16 @@ function screenStats() {
     <p class="small">${list.length} enregistrement(s). Distances de 15 à 400 m, positions précises à 30 m ou moins.</p>`;
 }
 
+async function screenWho() {
+  if (!players) {
+    $app.innerHTML = '<main><div class="card"><p>Chargement…</p></div></main>';
+    try { const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/players?select=id,display_name&active=eq.true&is_guest=eq.false&order=display_name`, { headers: { apikey: CONFIG.supabaseAnonKey } }); players = r.ok ? await r.json() : []; } catch { players = []; }
+  }
+  $app.innerHTML = `<main><div class="card"><h3>Qui es-tu ?</h3>${players.length ? `<div class="clubs" style="grid-template-columns:repeat(2,1fr)">${players.map(p => `<button data-a="who" data-id="${esc(p.id)}">${esc(p.display_name)}</button>`).join('')}</div>` : '<p>Pas de réseau : impossible de charger la liste des joueurs. Réessaie avec du réseau.</p>'}</div></main>`;
+}
+
 function render() {
-  if (!code || !actor) { $app.innerHTML = '<main><div class="card"><p>Ouvre d\'abord l\'application Jambon Golf sur ce téléphone et choisis ton nom, puis reviens ici.</p></div></main>'; return; }
+  if (!actor) { return screenWho(); }
   const n = unsynced().length;
   $app.innerHTML = `<header><b>Jambon GPS <small>(test)</small></b><small>${S.fix ? 'GPS ±' + S.fix + ' m' : ''}</small></header>
     <main><div class="tabs"><button class="${S.tab === 'play' ? 'sel' : ''}" data-a="tab" data-t="play">Jouer</button><button class="${S.tab === 'stats' ? 'sel' : ''}" data-a="tab" data-t="stats">Mes distances</button></div>
@@ -99,7 +110,8 @@ function render() {
 $app.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
   const a = el.dataset.a;
-  if (a === 'tab') { S.tab = el.dataset.t; S.msg = ''; }
+  if (a === 'who') { actor = el.dataset.id; ls.setItem('gps.actor', actor); KEY = 'gps.shots.' + actor; try { shots = JSON.parse(ls.getItem(KEY) || '[]'); } catch { shots = []; } }
+  else if (a === 'tab') { S.tab = el.dataset.t; S.msg = ''; }
   else if (a === 'club') S.club = S.club === el.dataset.c ? '' : el.dataset.c;
   else if (a === 'hole') { S.hole = Math.min(18, Math.max(1, S.hole + +el.dataset.d)); ls.setItem('gps.hole', S.hole); S.msg = ''; }
   else if (a === 'shot') return record('shot');
