@@ -209,7 +209,7 @@ function weatherCard() {
     <div class="wxnow"><span class="wxbig">${ico}</span><span><b class="wxt">${t}</b><br><small>${esc(label)}${f.rain >= 30 ? ` · pluie possible (${f.rain}%)` : ''}</small></span>
       <span class="wxwind">${arrow(f.dir, 'big')}<span><b>${spd} km/h</b><br><small>vent ${windForce(f.speed)} · du ${esc(from.name)} (${from.short})<br>rafales jusqu'à ${f.gust} km/h</small></span></span></div>
     <div class="wxrow">${slots}</div>
-    <p class="small">La flèche indique où souffle le vent. Prévision pour la zone du golf (vitesses en km/h). <a href="https://open-meteo.com/" target="_blank" rel="noopener">Données Open-Meteo</a></p></div>`;
+    <p class="small">La flèche indique où souffle le vent. Prévision pour la zone du golf (vitesses en km/h). Données Open-Meteo</p></div>`;
 }
 
 // ------------------------------------------------------------------ La Gazette
@@ -274,7 +274,7 @@ function screenRound() {
   const done = v.round.status === 'terminee';
   const rank = v.ranking.rows.map(r => `<div class="rk"><span>${r.rank}</span><span>${esc(r.name)}${r.isGuest ? ' <small>(invité)</small>' : ''}${done && r.rank === 1 ? ' 🏆' : ''}</span><span>${r.net} pts <small>· ${r.played}/18</small></span></div>`).join('');
   const regs = v.members.filter(m => !m.isGuest);
-  const nearest = v.par3.map(h => `<label class="ne">Trou ${h}<select data-act="nearest" data-hole="${h}" ${mine || adm ? '' : 'disabled'}>
+  const nearest = v.par3.map(h => `<label class="ne">Trou ${h}<select data-act="nearest" data-hole="${h}" ${adm ? '' : 'disabled'}>
       <option value="">—</option>${regs.map(m => `<option value="${esc(m.playerId)}" ${v.nearest.get(h) === m.playerId ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`).join('');
   const par = v.holes.reduce((a, h) => a + h.par, 0);
   const idx = g.members.map(m => {
