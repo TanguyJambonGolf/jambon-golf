@@ -182,7 +182,7 @@ function screenHome() {
   const list = S.rounds.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
   return `${pollCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
-    ${gazetteTeaser()}${weatherCard()}${pushCard()}
+    ${weatherCard()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
 
@@ -340,7 +340,7 @@ function screenHole() {
   }).join('');
   const allDone = g.members.every(m => m.scores[h - 1].pickup || m.scores[h - 1].strokes != null);
   return `<button class="link" data-act="round-back">‹ Groupe ${g.number}</button>
-    <div class="holebar"><div><b>Trou ${h}</b> <button class="link" data-act="plan" data-h="${h}">🗺️ Plan du trou</button></div><div>Par ${hole.par} · Index ${hole.si}</div></div>
+    <div class="holebar"><div><b>Trou ${h}</b></div><div>Par ${hole.par} · Index ${hole.si}</div></div>
     ${rows}
     <div class="nav"><button class="secondary" data-act="prev" ${h === 1 ? 'disabled' : ''}>‹ Précédent</button>
       <button class="${allDone ? 'primary pulse' : 'secondary'}" data-act="next" ${h === 18 ? 'disabled' : ''}>Suivant ›</button></div>
@@ -541,33 +541,6 @@ async function syncIndex() {
   } catch (e) {
     window.alert((e.network ? 'Pas de réseau.' : e.message) + '\n\nSi l\'annuaire MGF reste inaccessible : corrige l\'index à la main dans l\'écran de la journée, ou demande-moi de relever les index depuis ton ordinateur.');
   }
-}
-
-// Plan du trou : fiche du trou (plan, par, longueurs par départ), plein écran, toucher l'image pour zoomer
-function openPlan(courseId, hole) {
-  const course = S.view?.course?.name || '';
-  let h = hole, zoom = false;
-  const el = document.createElement('div');
-  el.className = 'planov';
-  el.innerHTML = `<div class="planbar"><button class="pbtn" data-p="close" aria-label="Fermer">✕</button><b class="plant"></b><span><button class="pbtn" data-p="prev" aria-label="Trou précédent">‹</button><button class="pbtn" data-p="next" aria-label="Trou suivant">›</button></span></div>
-    <div class="planbox"><img class="planimg" alt="Plan du trou"></div><p class="planhint"></p>`;
-  document.body.appendChild(el);
-  const img = el.querySelector('.planimg'), box = el.querySelector('.planbox'), hint = el.querySelector('.planhint');
-  const show = () => {
-    h = Math.min(18, Math.max(1, h)); zoom = false; img.classList.remove('zoom'); box.scrollTo(0, 0);
-    el.querySelector('.plant').textContent = `${course} · trou ${h}`;
-    img.src = `courses/${courseId}/${String(h).padStart(2, '0')}.webp`;
-    hint.textContent = 'Touche le plan pour zoomer.';
-  };
-  img.onerror = () => { hint.textContent = 'Plan indisponible pour ce trou.'; };
-  el.addEventListener('click', e => {
-    const t = e.target;
-    if (t === img) { zoom = !zoom; img.classList.toggle('zoom', zoom); hint.textContent = zoom ? 'Fais glisser pour te déplacer, touche pour revenir.' : 'Touche le plan pour zoomer.'; return; }
-    const b = t.closest?.('[data-p]'); if (!b) return;
-    if (b.dataset.p === 'close') el.remove();
-    else { h += b.dataset.p === 'next' ? 1 : -1; show(); }
-  });
-  show();
 }
 
 // ------------------------------------------------------------------ envoi du tirage au golf
@@ -862,7 +835,6 @@ const actions = {
   'gaz-delete': () => { if (window.confirm('Supprimer définitivement cette Gazette ?')) adminDo(async () => { await api.deleteGazette(S.gaz.round_id); S.gaz = null; await loadGazettes(); }, async () => go('gazette')); },
   'push-on': () => enablePush(),
   'push-off': () => disablePush(),
-  plan: el => openPlan(S.view?.round?.course_id, +el.dataset.h),
   'notify-test': () => sendNotify('test'),
   'sync-index': () => syncIndex(),
   'my-gross': el => {
