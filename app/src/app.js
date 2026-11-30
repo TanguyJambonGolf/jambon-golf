@@ -191,7 +191,7 @@ function screenGazette() {
       <small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}${g.status === 'publiee' ? '' : ' · <span class="tag warn">Brouillon</span>'}</small>
       <p class="pre">${esc(g.body)}</p>${adm ? `<button class="secondary" data-act="gaz-edit" data-id="${esc(g.round_id)}">Modifier</button>` : ''}</div>`).join('');
   return `<h2>La Gazette de la ligue</h2>${list || '<div class="card"><p>Pas encore de Gazette. La première paraîtra après la prochaine journée.</p></div>'}
-    ${adm ? '<p class="note">Pour créer la Gazette d\'une journée : Journées, ouvrir la journée, « Gérer la journée (admin) », « Gazette de cette journée ».</p>' : ''}`;
+    ${adm ? '<p class="note">La Gazette est publiée automatiquement, avec une notification, dès que toutes les cartes de la journée sont validées. Tu peux la modifier ou la retirer ici. Si une carte reste bloquée, tu peux la créer à la main : Journées, ouvrir la journée, « Gérer la journée (admin) », « Gazette de cette journée ».</p>' : ''}`;
 }
 
 function screenGazEdit() {
