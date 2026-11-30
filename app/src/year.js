@@ -73,3 +73,19 @@ export function playerSheet(year, playerId) {
     pending: mine.filter(c => c.status !== 'validee' && c.played > 0).length,
   };
 }
+
+/**
+ * Météo du joueur : forme sur ses 3 dernières cartes net validées, comparée à sa moyenne sur les cartes précédentes.
+ * Il faut au moins 3 cartes précédentes (6 au total), sinon pas de météo. Écart : +3 et plus 🔥, +1 à +3 ☀️, de -3 à +1 ⛅, -3 et moins ⛈️.
+ */
+export function playerForm(year, playerId, { last = 3, minBefore = 3 } = {}) {
+  const net = year.cards
+    .filter(c => c.playerId === playerId && c.status === 'validee' && c.mode === 'net' && !c.excludedFromNet && !c.replaced)
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  if (net.length < last + minBefore) return null;
+  const avg = l => l.reduce((s, c) => s + c.net, 0) / l.length;
+  const recent = avg(net.slice(0, last)), before = avg(net.slice(last));
+  const diff = Math.round((recent - before) * 10) / 10;
+  const [icon, label] = diff >= 3 ? ['🔥', 'En feu'] : diff >= 1 ? ['☀️', 'Beau fixe'] : diff > -3 ? ['⛅', 'Variable'] : ['⛈️', 'Orageux'];
+  return { icon, label, diff, recent: Math.round(recent * 10) / 10, before: Math.round(before * 10) / 10 };
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { groupSizes, makeGroups, teeTimes, whatsappText, nextGuestCode, whatsappLink } from '../src/draw.js';
-import { buildYear, playerSheet } from '../src/year.js';
+import { buildYear, playerSheet, playerForm } from '../src/year.js';
 
 test('tirage : tailles de groupes (3 ou 4 seulement)', () => {
   assert.deepEqual(groupSizes(8), [4, 4]);
@@ -173,4 +173,16 @@ test('diversité : joueurs imposés et paires à réunir sont respectés', async
     assert.ok(g[0].includes('a') && g[0].includes('b'));
     assert.ok(g.some(grp => grp.includes('e') && grp.includes('f')));
   }
+});
+
+test('météo du joueur : 3 dernières cartes contre les précédentes', () => {
+  const mk = (pts) => ({ cards: pts.map((n, i) => ({ id: 'c' + i, playerId: 'p1', status: 'validee', mode: 'net', excludedFromNet: false, replaced: false, net: n, date: `2026-0${1 + Math.floor(i / 4)}-${String(1 + (i % 4) * 7).padStart(2, '0')}` })) });
+  const older = [28, 28, 28];
+  assert.equal(playerForm(mk([...older, 30, 30]), 'p1'), null);                       // pas assez de cartes
+  assert.equal(playerForm(mk([...older, 32, 32, 32]), 'p1').icon, '🔥');              // +4
+  assert.equal(playerForm(mk([...older, 30, 30, 30]), 'p1').icon, '☀️');              // +2
+  assert.equal(playerForm(mk([...older, 28, 29, 27]), 'p1').icon, '⛅');
+  assert.equal(playerForm(mk([...older, 24, 24, 24]), 'p1').icon, '⛈️');              // -4
+  const y = mk([...older, 32, 32, 32]); y.cards[0].status = 'en_cours';
+  assert.equal(playerForm(y, 'p1'), null);                                             // une carte non validée ne compte pas
 });
