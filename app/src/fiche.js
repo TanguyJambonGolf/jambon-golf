@@ -2,7 +2,7 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const avgNote = p => { const l = (p.stats || []).map(s => +s.note).filter(Number.isFinite); return l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null; };
-const fr = n => String(n).replace('.', ',');
+const fr = n => Number(n).toFixed(1).replace('.', ',');
 // Nom du club en tête de la phrase « Bois 3 : son outil… » (affiché dans la puce « Club favori »)
 export const clubName = t => String(t || '').split(/\s*:\s*/)[0].trim();
 
