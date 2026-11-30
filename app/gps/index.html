@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jambon GPS">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<title>Jambon GPS (test)</title>
+<style>
+:root { --navy:#14213D; --pink:#E5446D; --bg:#f4f5f8; --card:#fff; --line:#dde0e8; --t:#14213D; --muted:#6b7285; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0e1424; --card:#1b2540; --line:#2b3757; --t:#eef0f6; --muted:#9aa3bb; } }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; font:16px/1.4 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--t); padding-bottom:env(safe-area-inset-bottom); }
+header { background:var(--navy); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 14px 10px; display:flex; gap:10px; align-items:center; }
+header b { flex:1; } header small { opacity:.75; }
+main { padding:12px; max-width:520px; margin:0 auto; }
+.tabs { display:flex; gap:8px; margin-bottom:10px; }
+button { font:inherit; border:0; border-radius:12px; padding:12px; background:var(--card); color:var(--t); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.tabs button { flex:1; font-weight:600; } .tabs button.sel { background:var(--pink); color:#fff; }
+.card { background:var(--card); border-radius:16px; padding:12px; margin:10px 0; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.hole { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.hole b { font-size:22px; } .hole button { width:56px; font-size:22px; }
+.clubs { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.clubs button { padding:16px 0; font-weight:600; } .clubs button.sel { background:var(--navy); color:#fff; outline:3px solid var(--pink); }
+.go { width:100%; padding:20px; font-size:19px; font-weight:700; background:var(--pink); color:#fff; margin-top:10px; }
+.go:disabled { opacity:.4; }
+.sec { width:100%; margin-top:8px; font-weight:600; }
+.msg { min-height:22px; color:var(--muted); font-size:14px; text-align:center; margin:6px 0; }
+.list div { display:flex; justify-content:space-between; padding:7px 0; border-top:1px solid var(--line); } .list div:first-child { border-top:0; }
+table { width:100%; border-collapse:collapse; } td, th { padding:8px 4px; text-align:right; border-top:1px solid var(--line); } td:first-child, th:first-child { text-align:left; } th { border-top:0; color:var(--muted); font-weight:600; font-size:13px; }
+small, .small { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="gps.js?v=1"></script>
+</body>
+</html>
