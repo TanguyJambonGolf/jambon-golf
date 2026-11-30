@@ -186,3 +186,11 @@ test('météo du joueur : 3 dernières cartes contre les précédentes', () => {
   const y = mk([...older, 32, 32, 32]); y.cards[0].status = 'en_cours';
   assert.equal(playerForm(y, 'p1'), null);                                             // une carte non validée ne compte pas
 });
+
+test('météo du joueur : en début de saison, les cartes de la saison précédente complètent', () => {
+  const card = (i, n, date) => ({ id: 'c' + i, playerId: 'p1', status: 'validee', mode: 'net', excludedFromNet: false, replaced: false, net: n, date });
+  const year = { cards: [card(1, 36, '2027-01-14')], prevCards: [28, 28, 28, 28, 28].map((n, i) => card(10 + i, n, `2026-0${i + 1}-10`)) };
+  const f = playerForm(year, 'p1');
+  assert.equal(f.icon, '☀️');   // 36, 28, 28 (30,7) contre 28, 28, 28 : +2,7
+  assert.equal(playerForm({ cards: year.cards }, 'p1'), null);   // sans la saison précédente : pas assez de cartes
+});

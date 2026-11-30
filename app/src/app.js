@@ -83,8 +83,11 @@ async function openRound(id) {
 
 async function loadYear(y = S.year) {
   S.year = y;
-  try { const d = await api.year(y); S.yearData = buildYear(d, S.players, y); S.online = true; }
-  catch { S.online = false; }
+  try {
+    const d = await api.year(y); S.yearData = buildYear(d, S.players, y); S.online = true;
+    // saison précédente : sert à la météo du joueur en début d'année (pas assez de cartes la nouvelle saison)
+    if (y > FIRST_YEAR) { try { S.yearData.prevCards = buildYear(await api.year(y - 1), S.players, y - 1).cards; } catch { /* facultatif */ } }
+  } catch { S.online = false; }
 }
 
 async function openRanking(y = S.year) { S.yearData = null; go('ranking'); await loadYear(y); render(); }

@@ -79,7 +79,7 @@ export function playerSheet(year, playerId) {
  * Il faut au moins 3 cartes précédentes (6 au total), sinon pas de météo. Écart : +3 et plus 🔥, +1 à +3 ☀️, de -3 à +1 ⛅, -3 et moins ⛈️.
  */
 export function playerForm(year, playerId, { last = 3, minBefore = 3 } = {}) {
-  const net = year.cards
+  const net = [...year.cards, ...(year.prevCards || [])]   // la saison précédente complète l'historique en début d'année
     .filter(c => c.playerId === playerId && c.status === 'validee' && c.mode === 'net' && !c.excludedFromNet && !c.replaced)
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   if (net.length < last + minBefore) return null;
