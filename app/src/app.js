@@ -6,6 +6,7 @@ import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
 import { buildYear, playerSheet, playerForm } from './year.js';
 import { computeGazette } from './gazette.js';
+import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
@@ -25,7 +26,7 @@ const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Val
 const S = {
   screen: 'loading', code: ls.getItem('golf.code') || '', actor: ls.getItem('golf.actor') || '',
   players: [], rounds: [], roundId: null, data: null, view: null, groupIdx: 0, hole: 1, online: true, toast: '', error: '',
-  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], photos: [], photoView: null, gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
+  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], profileIds: new Set(), profiles: {}, profilePublic: false, sheetFrom: 'ranking', photos: [], photoView: null, gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
@@ -59,6 +60,16 @@ async function loadPoll() {
   } catch { /* le sondage n'est pas essentiel */ }
 }
 
+async function loadProfiles() {
+  try {
+    S.profileIds = new Set((await api.profileIds()).map(r => r.player_id));
+    if (isAdmin()) S.profilePublic = await api.publicSetting();
+  } catch { /* les fiches ne sont pas essentielles */ }
+}
+async function loadProfile(id) {
+  if (!S.profileIds.has(id) || S.profiles[id]) return;
+  try { S.profiles[id] = await api.profile(id); render(); } catch { /* fiche indisponible */ }
+}
 async function loadPhotos() { try { S.photos = await api.photos(); } catch { /* les photos ne sont pas essentielles */ } }
 async function loadGazettes() { try { S.gazettes = await api.gazettes(); } catch { /* la Gazette n'est pas essentielle */ } }
 
@@ -69,6 +80,7 @@ async function openHome() {
   await loadPoll();
   await loadGazettes();
   await loadPhotos();
+  await loadProfiles();
   await refreshPush();
   go('home');
   loadWeatherCard();
@@ -305,7 +317,7 @@ const syncGaz = () => {
 const formIcon = id => { const f = S.yearData && playerForm(S.yearData, id); return f ? ` <span title="${f.label}">${f.icon}</span>` : ''; };
 
 function memberLine(m) {
-  return `<span><b>${esc(m.name)}</b>${formIcon(m.playerId)}${m.isGuest ? ' <small>(invité)</small>' : ''}<br><small>HJ ${m.hj} · ${m.tee ? esc(m.tee.name) : ''} · ${STATUS[m.status]}</small></span>
+  return `<span>${S.profileIds.has(m.playerId) ? `<button class="nameb" data-act="sheet" data-id="${esc(m.playerId)}">${esc(m.name)}</button>` : `<b>${esc(m.name)}</b>`}${formIcon(m.playerId)}${m.isGuest ? ' <small>(invité)</small>' : ''}<br><small>HJ ${m.hj} · ${m.tee ? esc(m.tee.name) : ''} · ${STATUS[m.status]}</small></span>
     <span class="pts">${m.totals.net}<small> pts</small><br><small>${m.totals.played}/18</small></span>`;
 }
 
@@ -445,8 +457,10 @@ function screenSheet() {
     const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
     return `<div class="row col"><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}</div>${act}${mine}</div>`;
   }).join('');
-  return `<button class="link" data-act="ranking">‹ Classement</button>
-    <div class="card"><h2>${esc(p.display_name)}</h2>${p.is_guest ? '<p class="note">Invité : pas de classement annuel.</p>' : `<p><b>${sh.row ? sh.row.total : 0} pts</b> · rang ${sh.row ? sh.row.rank : '-'}</p>
+  const fp = S.profiles[p.id];
+  return `${S.sheetFrom === 'round' && S.view ? '<button class="link" data-act="back-round">‹ Journée</button>' : '<button class="link" data-act="ranking">‹ Classement</button>'}
+    ${fp ? ficheHtml(fp, p.display_name, fp.photo) : ''}
+    <div class="card">${fp ? '' : `<h2>${esc(p.display_name)}</h2>`}${p.is_guest ? '<p class="note">Invité : pas de classement annuel.</p>' : `<p><b>${sh.row ? sh.row.total : 0} pts</b> · rang ${sh.row ? sh.row.rank : '-'}</p>
     <p class="small">Moyenne net : ${sh.average ?? '–'} · meilleure carte : ${sh.best ?? '–'}</p>
     ${(() => { const f = playerForm(Y, p.id); return f ? `<p class="goal">${f.icon} Forme : <b>${f.label}</b> <small>(${f.recent} pts de moyenne sur les 3 dernières cartes, contre ${f.before} avant)</small></p>` : ''; })()}
     <p class="goal">🎯 Score à battre : <b>${sh.lowestCounted ?? '–'}</b> <small>${sh.lowestCounted != null ? `(plus bas des ${sh.topN} cartes retenues)` : `(moins de ${sh.topN} cartes : tout score compte)`}</small></p>
@@ -661,6 +675,7 @@ function screenAdmin() {
     <button class="secondary" data-act="contacts">Contacts des golfs (envoi du tirage)</button>
     <button class="secondary" data-act="sync-index">Mettre à jour les index MGF maintenant</button>
     <button class="secondary" data-act="notify-test">Tester les notifications (sur mon téléphone)</button>
+    <button class="secondary" data-act="profiles-toggle">${S.profilePublic ? '🎭 Fiches joueurs : visibles par tous (cacher)' : '🎭 Fiches joueurs : visibles par toi seul (publier)'}</button>
     <button class="secondary" data-act="guests">Invités</button>
     <button class="secondary" data-act="settings">Réglages du classement</button>
     <button class="secondary" data-act="code">Lien d'accès WhatsApp</button>
@@ -939,7 +954,13 @@ const actions = {
   // classement
   ranking: () => openRanking(),
   year: el => { const y = S.year + +el.dataset.d; if (y >= FIRST_YEAR) openRanking(y); },
-  sheet: async el => { S.sheetId = el.dataset.id; if (!S.rounds.length) S.rounds = await api.rounds().catch(() => []); go('sheet'); },
+  sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : 'ranking'; if (!S.rounds.length) S.rounds = await api.rounds().catch(() => []); go('sheet'); loadProfile(S.sheetId); },
+  'back-round': () => go('round'),
+  'profiles-toggle': () => {
+    const on = !S.profilePublic;
+    if (!window.confirm(on ? 'Rendre les fiches joueurs visibles par TOUS les joueurs ?' : 'Cacher de nouveau les fiches aux joueurs (tu les gardes de ton côté) ?')) return;
+    adminDo(() => api.setSetting('profiles_public', on), async () => { S.profilePublic = on; toast(on ? 'Fiches visibles par tous.' : 'Fiches cachées aux joueurs.'); render(); });
+  },
   // admin
   admin: () => { go('admin'); },
   'admin-direct': () => go('adminLogin'),

@@ -136,3 +136,30 @@ nav button { font-size:14px; }
 .pview img { max-width:100%; max-height:70vh; border-radius:8px; object-fit:contain; }
 .pcap { color:#fff; margin-top:12px; text-align:center; font-size:14px; max-width:480px; }
 .pbtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:10px; }
+
+/* Fiche joueur humoristique */
+.fiche { margin:0 -12px 14px; background:var(--bg); }
+.fi-photo { display:block; width:100%; max-height:420px; aspect-ratio:1; object-fit:cover; background:var(--surface2); }
+.fi-hero { background:var(--navy); color:#fff; text-align:center; padding:20px 18px 24px; position:relative; }
+.fi-hero::after { content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(to right, #EA2839 0 25%, #1A206D 25% 50%, #FFD500 50% 75%, #00A551 75% 100%); }
+.fi-name { font-family:var(--display); font-size:30px; line-height:1.1; }
+.fi-nick { font-family:var(--display); font-size:24px; line-height:1.2; color:#F2478E; margin-top:4px; }
+.fi-motto { font-style:italic; margin:10px 6px 0; color:#E8E4EC; }
+.fi-chips { display:flex; gap:10px; margin-top:16px; }
+.fi-chips > div { flex:1; background:#1F2A45; border-radius:14px; padding:10px 6px; }
+.fi-chips span { display:block; font-size:11px; letter-spacing:.1em; color:#F2A3C3; font-weight:700; }
+.fi-chips b { font-family:var(--display); font-weight:400; font-size:26px; line-height:1.25; } .fi-chips small { font-size:14px; color:#C9C4D4; }
+.fi-body { padding:14px 12px 0; display:flex; flex-direction:column; gap:14px; }
+.fi-card { background:var(--surface); border-radius:16px; padding:16px; box-shadow:var(--shadow); }
+.fi-card h3 { margin:0 0 6px; font-size:19px; color:var(--navy); } @media (prefers-color-scheme: dark) { .fi-card h3 { color:var(--t); } }
+.fi-card p { margin:8px 0 0; line-height:1.5; }
+.fi-row { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); } .fi-row:first-of-type { margin-top:6px; }
+.fi-lab { font-size:12px; letter-spacing:.1em; font-weight:700; color:var(--pinktext); }
+.fi-st { margin-top:14px; } .fi-sth { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.fi-n { font-family:var(--display); font-size:20px; color:var(--pinktext); } .fi-n small { font-size:13px; color:var(--muted); } .fi-n.low { color:var(--r); }
+.fi-bar { height:10px; border-radius:99px; background:var(--surface2); margin-top:4px; overflow:hidden; } .fi-bar i { display:block; height:10px; border-radius:99px; background:var(--pink); } .fi-bar i.low { background:var(--r); }
+.fi-c { font-style:italic; color:var(--muted); font-size:14px; margin-top:3px; }
+.fi-tag { background:var(--pinksoft); border-left:4px solid var(--pink); border-radius:12px; padding:14px; } .fi-tag .fi-lab { margin-bottom:4px; }
+.fi-goal { background:var(--navy); color:#fff; border-radius:16px; padding:18px; text-align:center; } .fi-goal .fi-lab { color:#F2A3C3; letter-spacing:.14em; }
+.fi-goal b { display:block; font-family:var(--display); font-weight:400; font-size:20px; line-height:1.3; margin-top:8px; }
+.nameb { background:none; padding:0; box-shadow:none; font-weight:700; text-align:left; color:inherit; text-decoration:underline dotted; text-underline-offset:3px; }

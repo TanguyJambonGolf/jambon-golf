@@ -209,6 +209,10 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
       if (!r.ok) throw Object.assign(new Error(j.error || 'Suppression impossible'), { business: true });
     },
     setPhotoGazette: (id, inGazette) => patch('photos', `id=eq.${id}`, { in_gazette: inGazette }),
+    // Fiches joueurs humoristiques : la base ne les renvoie qu'à l'admin, ou à tous quand le réglage « profiles_public » est activé
+    profileIds: () => get('player_profiles?select=player_id'),
+    async profile(id) { return (await call(`player_profiles?player_id=eq.${id}&select=*`))[0] || null; },
+    publicSetting: async () => ((await call('settings?key=eq.profiles_public&select=value'))[0] || {}).value === true,
     setSetting: (key, value) => call('settings?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ key, value }]) }),
     setMemberCode: code => rpc('admin_set_member_code', { p_code: code }),
     auditLog: () => get('audit_log?select=at,actor,table_name,action,record&order=at.desc&limit=100'),
