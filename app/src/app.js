@@ -188,7 +188,7 @@ function screenHome() {
   const list = S.rounds.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
   return `${pollCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
-    ${weatherCard()}${pushCard()}
+    ${weatherCard()}${photoHome()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
 
@@ -233,11 +233,17 @@ function weatherCard() {
 // ------------------------------------------------------------------ Photos du 19e trou
 const photoGrid = list => list.length ? `<div class="pgrid">${list.map(p => `<img loading="lazy" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : '';
 
-function photoCard(roundId) {
-  const list = photosOfRound(S.photos, roundId);
-  return `<div class="card"><h3>📷 19e trou</h3>${photoGrid(list) || '<p class="small">Pas encore de photo. Poste la première !</p>'}
-    <label class="secondary filebtn">${S.photoBusy ? 'Envoi en cours…' : 'Ajouter une photo'}<input type="file" accept="image/*" class="file-in" data-act="photo-add" data-round="${esc(roundId)}" ${S.photoBusy ? 'disabled' : ''}></label>
+function photoCard(roundId, title = '📷 19e trou', list = photosOfRound(S.photos, roundId)) {
+  return `<div class="card"><h3>${title}</h3>${photoGrid(list) || '<p class="small">Pas encore de photo. Poste la première !</p>'}
+    <label class="secondary filebtn">${S.photoBusy ? 'Envoi en cours…' : 'Ajouter une photo'}<input type="file" accept="image/*" class="file-in" data-act="photo-add" data-round="${esc(roundId || '')}" ${S.photoBusy ? 'disabled' : ''}></label>
     <p class="small">Les photos restent dans l'appli. Les meilleures finissent dans la Gazette.</p></div>`;
+}
+
+// Accueil : photos libres du groupe ; rattachées à la journée du jour si elle existe (donc reprises dans sa Gazette)
+function photoHome() {
+  const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  const r = S.rounds.find(x => x.played_on === today);
+  return photoCard(r?.id || '', '📷 Photos du groupe', S.photos.slice(0, 9));
 }
 
 function photoViewer() {
