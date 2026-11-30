@@ -205,6 +205,11 @@ export async function createDemoApi(storage) {
       save();
     },
     async setRoundStatus(id, status) { needAdmin(); st.rounds.find(r => r.id === id).status = status; save(); },
+    async photos() { return []; },
+    photoUrl: p => p,
+    async uploadPhoto() { throw fail('Les photos ne sont pas disponibles en mode démo.'); },
+    async deletePhoto() { throw fail('Les photos ne sont pas disponibles en mode démo.'); },
+    async setPhotoGazette() { throw fail('Les photos ne sont pas disponibles en mode démo.'); },
     async gazettes() {
       const list = (st.gazette || []).filter(g => st.admin || g.status === 'publiee');
       return clone(list).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(g => { const r = st.rounds.find(x => x.id === g.round_id); return { ...g, rounds: r ? { played_on: r.played_on, courses: { name: courseOf(r.course_id).name } } : null }; });

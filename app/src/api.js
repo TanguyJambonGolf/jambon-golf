@@ -191,6 +191,24 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
     },
     setGazetteStatus: (round_id, status) => patch('gazette', `round_id=eq.${round_id}`, { status, published_at: status === 'publiee' ? new Date().toISOString() : null }),
     deleteGazette: round_id => call(`gazette?round_id=eq.${round_id}`, { method: 'DELETE' }),
+    // Photos du 19e trou : lecture ouverte aux membres, envoi et suppression par la fonction « photo »
+    photos: () => get('photos?select=*&order=taken_at.desc&limit=400'),
+    photoUrl: path => `${supabaseUrl}/storage/v1/object/public/photos/${path}`,
+    async uploadPhoto(blob, code, actor, roundId, caption) {
+      const f = new FormData();
+      f.append('code', code); f.append('actor', actor); if (roundId) f.append('round_id', roundId); if (caption) f.append('caption', caption);
+      f.append('file', blob, 'photo.jpg');
+      const r = await raw(`${supabaseUrl}/functions/v1/photo`, { method: 'POST', headers: { apikey: supabaseAnonKey }, body: f });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Envoi impossible'), r.status >= 500 ? { network: true } : { business: true });
+      return j;
+    },
+    async deletePhoto(id, code, actor) {
+      const r = await raw(`${supabaseUrl}/functions/v1/photo`, { method: 'POST', headers: hdr(), body: JSON.stringify({ action: 'delete', id, code, actor }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Suppression impossible'), { business: true });
+    },
+    setPhotoGazette: (id, inGazette) => patch('photos', `id=eq.${id}`, { in_gazette: inGazette }),
     setSetting: (key, value) => call('settings?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ key, value }]) }),
     setMemberCode: code => rpc('admin_set_member_code', { p_code: code }),
     auditLog: () => get('audit_log?select=at,actor,table_name,action,record&order=at.desc&limit=100'),

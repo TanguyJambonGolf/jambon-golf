@@ -6,6 +6,7 @@ import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
 import { buildYear, playerSheet, playerForm } from './year.js';
 import { computeGazette } from './gazette.js';
+import { compressPhoto, photosOfRound, photoStamp } from './photos.js';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -24,7 +25,7 @@ const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Val
 const S = {
   screen: 'loading', code: ls.getItem('golf.code') || '', actor: ls.getItem('golf.actor') || '',
   players: [], rounds: [], roundId: null, data: null, view: null, groupIdx: 0, hole: 1, online: true, toast: '', error: '',
-  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
+  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], photos: [], photoView: null, gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
@@ -58,6 +59,7 @@ async function loadPoll() {
   } catch { /* le sondage n'est pas essentiel */ }
 }
 
+async function loadPhotos() { try { S.photos = await api.photos(); } catch { /* les photos ne sont pas essentielles */ } }
 async function loadGazettes() { try { S.gazettes = await api.gazettes(); } catch { /* la Gazette n'est pas essentielle */ } }
 
 async function openHome() {
@@ -66,6 +68,7 @@ async function openHome() {
   catch { S.online = false; }
   await loadPoll();
   await loadGazettes();
+  await loadPhotos();
   await refreshPush();
   go('home');
   loadWeatherCard();
@@ -143,7 +146,7 @@ function render() {
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
     ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit }[S.screen];
   const showNav = !['loading', 'nocode', 'offline', 'who', 'hole', 'recap'].includes(S.screen);
-  $app.innerHTML = header() + `<main class="${showNav ? 'withnav' : ''}">${fn()}</main>` + (showNav ? nav() : '') + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '');
+  $app.innerHTML = header() + `<main class="${showNav ? 'withnav' : ''}">${fn()}</main>` + (showNav ? nav() : '') + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '') + photoViewer();
   window.scrollTo(0, y);
 }
 
@@ -227,6 +230,26 @@ function weatherCard() {
     <p class="small">La flèche indique où souffle le vent. Prévision pour la zone du golf (vitesses en km/h). Données Open-Meteo</p></div>`;
 }
 
+// ------------------------------------------------------------------ Photos du 19e trou
+const photoGrid = list => list.length ? `<div class="pgrid">${list.map(p => `<img loading="lazy" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : '';
+
+function photoCard(roundId) {
+  const list = photosOfRound(S.photos, roundId);
+  return `<div class="card"><h3>📷 19e trou</h3>${photoGrid(list) || '<p class="small">Pas encore de photo. Poste la première !</p>'}
+    <label class="secondary filebtn">${S.photoBusy ? 'Envoi en cours…' : 'Ajouter une photo'}<input type="file" accept="image/*" class="file-in" data-act="photo-add" data-round="${esc(roundId)}" ${S.photoBusy ? 'disabled' : ''}></label>
+    <p class="small">Les photos restent dans l'appli. Les meilleures finissent dans la Gazette.</p></div>`;
+}
+
+function photoViewer() {
+  const p = S.photoView && S.photos.find(x => x.id === S.photoView);
+  if (!p) return '';
+  const who = S.players.find(x => x.id === p.player_id)?.display_name || '';
+  const can = isAdmin() || p.player_id === S.actor;
+  return `<div class="pview" data-act="photo-close"><img src="${esc(api.photoUrl(p.path))}" alt="">
+    <div class="pcap"><b>${esc(who)}</b> · ${esc(photoStamp(p.taken_at))}${p.caption ? '<br>' + esc(p.caption) : ''}
+    <div class="pbtns">${isAdmin() ? `<button data-act="photo-gaz" data-id="${esc(p.id)}">${p.in_gazette === false ? 'Remettre dans la Gazette' : 'Retirer de la Gazette'}</button>` : ''}${can ? `<button data-act="photo-del" data-id="${esc(p.id)}">Supprimer</button>` : ''}<button data-act="photo-close">Fermer</button></div></div></div>`;
+}
+
 // ------------------------------------------------------------------ La Gazette
 const gazDate = g => (g.rounds?.played_on ? fmtDate(g.rounds.played_on) : '');
 const published = () => S.gazettes.filter(g => g.status === 'publiee').sort((a, b) => ((a.published_at || '') < (b.published_at || '') ? 1 : -1));
@@ -236,14 +259,14 @@ function gazetteTeaser() {
   if (!g) return '';
   const first = String(g.body).split('\n\n')[0];
   return `<div class="card gaz"><h3>📰 La Gazette</h3><b>${esc(g.title)}</b><br><small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}</small>
-    <p class="pre">${esc(first)}</p><button class="secondary" data-act="gaz-list">Lire la Gazette</button></div>`;
+    <p class="pre">${esc(first)}</p>${photoGrid(photosOfRound(S.photos, g.round_id, true).slice(0, 3))}<button class="secondary" data-act="gaz-list">Lire la Gazette</button></div>`;
 }
 
 function screenGazette() {
   const adm = isAdmin();
   const list = (adm ? S.gazettes.slice() : published()).map(g => `<div class="card gaz"><h3>${esc(g.title || 'Gazette')}</h3>
       <small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}${g.status === 'publiee' ? '' : ' · <span class="tag warn">Brouillon</span>'}</small>
-      <p class="pre">${esc(g.body)}</p>${adm ? `<button class="secondary" data-act="gaz-edit" data-id="${esc(g.round_id)}">Modifier</button>` : ''}</div>`).join('');
+      <p class="pre">${esc(g.body)}</p>${photoGrid(photosOfRound(S.photos, g.round_id, true))}${adm ? `<button class="secondary" data-act="gaz-edit" data-id="${esc(g.round_id)}">Modifier</button>` : ''}</div>`).join('');
   return `<h2>La Gazette de la ligue</h2>${list || '<div class="card"><p>Pas encore de Gazette. La première paraîtra après la prochaine journée.</p></div>'}
     ${adm ? '<p class="note">La Gazette est publiée automatiquement, avec une notification, dès que toutes les cartes de la journée sont validées. Tu peux la modifier ou la retirer ici. Si une carte reste bloquée, tu peux la créer à la main : Journées, ouvrir la journée, « Gérer la journée (admin) », « Gazette de cette journée ».</p>' : ''}`;
 }
@@ -255,6 +278,7 @@ function screenGazEdit() {
   return `<button class="link" data-act="gaz-list">‹ Gazette</button><h2>Gazette${G.date ? ' · ' + esc(fmtDate(G.date)) : ''}</h2>
     ${d.unvalidated ? `<p class="err">⚠ ${d.unvalidated} carte(s) pas encore validée(s) : elles ne comptent pas encore au classement général. Valide-les, puis « Régénérer le texte ».</p>` : ''}
     <div class="card"><p class="small">Texte écrit automatiquement à partir des résultats. Tu peux le modifier librement avant de publier. ${pub ? '<b>Cette Gazette est publiée.</b>' : 'Elle n\'est visible que par toi tant qu\'elle n\'est pas publiée.'}</p>
+      ${(() => { const l = photosOfRound(S.photos, G.round_id); return l.length ? `<p class="small">Photos du 19e trou (${l.length}). Touche une photo pour la retirer de la Gazette ou la remettre. Les photos grisées ne sont pas dans la Gazette.</p><div class="pgrid">${l.map(p => `<img loading="lazy" class="${p.in_gazette === false ? 'off' : ''}" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : ''; })()}
       <label class="fld">Titre<input type="text" id="gaz-title" data-act="gaz-field" value="${esc(G.title)}"></label>
       <label class="fld">Texte<textarea id="gaz-body" data-act="gaz-field" rows="14">${esc(G.body)}</textarea></label>
       ${pub ? `<button class="primary" data-act="gaz-save">Enregistrer les modifications</button><button class="secondary" data-act="gaz-renotify">Renvoyer la notification à tous</button><button class="secondary" data-act="gaz-unpublish">Retirer (repasser en brouillon)</button>`
@@ -308,6 +332,7 @@ function screenRound() {
     <div class="card"><h3>Tirage du jour</h3>${v.groups.map(gr => `<div class="dl ${gr.members.some(m => m.playerId === S.actor) ? 'mine' : ''}"><b>${esc(gr.teeTime ? String(gr.teeTime).slice(0, 5) : '--:--')}</b> <span>Groupe ${gr.number}</span><br><small>${gr.members.map(m => esc(m.name) + (m.isGuest ? ' (invité)' : '')).join(' · ')}</small></div>`).join('')}
       ${adm ? `<button class="secondary" data-act="share-open">Partager en images (WhatsApp)</button>${golfSendBlock(v)}` : ''}</div>
     ${mine || adm ? `<div class="card"><h3>Index officiel du jour (groupe ${g.number})</h3><p class="small">${adm ? 'Index MGF, mis à jour automatiquement chaque jeudi matin. Tu peux le corriger ici (admin). Le handicap de jeu se recalcule tout seul.' : 'Index officiel MGF, mis à jour automatiquement chaque jeudi matin. Il n\'est pas modifiable ici.'}</p>${idx}</div>` : ''}
+    ${photoCard(v.round.id)}
     <div class="card"><h3>Classement du jour ${done ? '' : '(provisoire)'}</h3>${rank || '<p>Pas encore de score.</p>'}</div>
     ${v.par3.length ? `<div class="card"><h3>Nearest</h3>${nearest}</div>` : ''}`;
 }
@@ -806,6 +831,14 @@ const setScore = (m, sc) => addOp({ type: 'score', card: m.cardId, hole: S.hole,
 const reloadRound = async () => { await refresh(); };
 
 const actions = {
+  'photo-view': el => { S.photoView = el.dataset.id; render(); },
+  'photo-close': () => { S.photoView = null; render(); },
+  'photo-gaz': el => { const p = S.photos.find(x => x.id === el.dataset.id); if (p) adminDo(() => api.setPhotoGazette(p.id, p.in_gazette === false), async () => { await loadPhotos(); toast(p.in_gazette === false ? 'Photo dans la Gazette' : 'Photo retirée de la Gazette'); }); },
+  'photo-del': async el => {
+    if (!window.confirm('Supprimer cette photo ?')) return;
+    try { await api.deletePhoto(el.dataset.id, S.code, S.actor); S.photoView = null; await loadPhotos(); render(); toast('Photo supprimée'); }
+    catch (e) { toast(e.message); }
+  },
   'gaz-list': async () => { await loadGazettes(); go('gazette'); },
   'gaz-open': () => adminDo(async () => {
     const v = S.view, ex = S.gazettes.find(g => g.round_id === v.round.id);
@@ -944,6 +977,13 @@ const actions = {
 
 // champs (select / input / case) : déclenchés au changement
 const changes = {
+  'photo-add': async el => {
+    const f = el.files?.[0]; if (!f) return;
+    S.photoBusy = true; render();
+    try { await api.uploadPhoto(await compressPhoto(f), S.code, S.actor, el.dataset.round); await loadPhotos(); toast('Photo ajoutée, merci !'); }
+    catch (e) { toast(e.network ? 'Pas de réseau : la photo n\'est pas partie.' : e.message); }
+    finally { S.photoBusy = false; render(); }
+  },
   'gaz-field': () => syncGaz(),
   'contact-set': el => adminDo(async () => {
     const id = el.dataset.c, cur = S.contacts[id] || {};
