@@ -139,7 +139,7 @@ nav button { font-size:14px; }
 
 /* Fiche joueur humoristique */
 .fiche { margin:0 -12px 14px; background:var(--bg); }
-.fi-photo { display:block; width:100%; max-height:420px; aspect-ratio:1; object-fit:cover; background:var(--surface2); }
+.fi-photo { display:block; width:100%; height:auto; background:var(--surface2); }
 .fi-hero { background:var(--navy); color:#fff; text-align:center; padding:20px 18px 24px; position:relative; }
 .fi-hero::after { content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(to right, #EA2839 0 25%, #1A206D 25% 50%, #FFD500 50% 75%, #00A551 75% 100%); }
 .fi-name { font-family:var(--display); font-size:30px; line-height:1.1; }
