@@ -30,7 +30,7 @@ test('météo : force du vent et ciel', () => {
 test('météo : lecture de la réponse heure par heure', () => {
   const w = parseWeather(sample);
   assert.equal(w.hours.length, 24);
-  assert.deepEqual(w.hours[7], { hour: 7, temp: 24, code: 1, rain: 21, speed: 17, dir: 90, gust: 27 });
+  assert.deepEqual(w.hours[7], { date: '2027-01-14', hour: 7, temp: 24, code: 1, rain: 21, speed: 17, dir: 90, gust: 27 });
   assert.equal(parseWeather({}), null);
   assert.equal(parseWeather({ hourly: { time: ['2027-01-14T07:00'], temperature_2m: ['x'], wind_speed_10m: [1] } }), null);
 });
@@ -51,6 +51,14 @@ test('météo : seules les heures de jeu sont retenues et résumées', () => {
   assert.equal(Math.round(f.dir), 90); assert.equal(f.rain, 36); assert.equal(f.code, 61);   // pire ciel = pluie (à partir de 11h)
   assert.equal(windowForecast(parseWeather(sample), { from: 7, to: 9 }).code, 1);            // avant la pluie : ciel dégagé
   assert.equal(windowForecast({ hours: [] }, { from: 7, to: 12 }), null);
+});
+
+test('météo : la date visée est celle de la prochaine partie, pas celle d'aujourd'hui', () => {
+  const w = parseWeather(sample);
+  const other = { hours: [...w.hours, ...w.hours.map(h => ({ ...h, date: '2027-01-15', temp: h.temp + 5 }))] };
+  assert.deepEqual(windowForecast(other, { from: 7, to: 12 }, '2027-01-14').temp, [24, 26]);
+  assert.deepEqual(windowForecast(other, { from: 7, to: 12 }, '2027-01-15').temp, [29, 31]);
+  assert.equal(windowForecast(other, { from: 7, to: 12 }, '2027-02-01'), null);
 });
 
 test('météo : récupération, adresse et échec silencieux', async () => {

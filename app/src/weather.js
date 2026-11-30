@@ -22,7 +22,7 @@ export const DEFAULT_WINDOW = { from: 7, to: 12 };
 /** Adresse de la requête : prévision heure par heure de la journée (vitesses en km/h, heure de Maurice). */
 export function weatherUrl(lat, lon) {
   const q = new URLSearchParams({
-    latitude: lat, longitude: lon, timezone: TZ, wind_speed_unit: 'kmh', forecast_days: '1',
+    latitude: lat, longitude: lon, timezone: TZ, wind_speed_unit: 'kmh', forecast_days: '10',
     hourly: 'temperature_2m,weather_code,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
   });
   return 'https://api.open-meteo.com/v1/forecast?' + q;
@@ -65,7 +65,7 @@ export function parseWeather(j) {
   const hours = [];
   h.time.forEach((t, i) => {
     if (typeof h.temperature_2m[i] !== 'number' || typeof h.wind_speed_10m[i] !== 'number') return;
-    hours.push({ hour: Number(String(t).slice(11, 13)), temp: Math.round(h.temperature_2m[i]), code: h.weather_code?.[i] ?? 3, rain: h.precipitation_probability?.[i] ?? null,
+    hours.push({ date: String(t).slice(0, 10), hour: Number(String(t).slice(11, 13)), temp: Math.round(h.temperature_2m[i]), code: h.weather_code?.[i] ?? 3, rain: h.precipitation_probability?.[i] ?? null,
       speed: Math.round(h.wind_speed_10m[i]), dir: h.wind_direction_10m?.[i] ?? 0, gust: Math.round(h.wind_gusts_10m?.[i] ?? h.wind_speed_10m[i]) });
   });
   return hours.length ? { hours } : null;
@@ -80,8 +80,8 @@ export function playWindow(teeTimes) {
 }
 
 /** Prévisions des heures de jeu (bornes comprises) et résumé : températures, vent moyen, rafales, provenance dominante, pluie, pire ciel. */
-export function windowForecast(w, win = DEFAULT_WINDOW) {
-  const slots = w.hours.filter(x => x.hour >= win.from && x.hour <= win.to);
+export function windowForecast(w, win = DEFAULT_WINDOW, date = null) {
+  const slots = w.hours.filter(x => (!date || x.date === date) && x.hour >= win.from && x.hour <= win.to);
   if (!slots.length) return null;
   const sum = (f) => slots.reduce((a, x) => a + f(x), 0);
   const vx = sum(x => x.speed * Math.sin((x.dir * Math.PI) / 180)), vy = sum(x => x.speed * Math.cos((x.dir * Math.PI) / 180));

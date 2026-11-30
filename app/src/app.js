@@ -186,26 +186,37 @@ function screenHome() {
 }
 
 // ------------------------------------------------------------------ Météo du jour (Open-Meteo), limitée aux heures de jeu
-const todayRound = () => S.rounds.find(r => r.played_on === localDate());
-const weatherCourse = () => todayRound()?.course_id || S.poll?.course_id || DEFAULT_COURSE;
+// Journée visée par la météo : la prochaine partie (journée tirée, sinon sondage en cours, sinon prochain jeudi).
+// Le jour même, la météo reste visible jusqu'à 18h, ensuite on passe à la partie suivante.
+const nextGameDate = () => {
+  const now = new Date(), today = localDate(now), from = now.getHours() >= 18 ? localDate(new Date(now.getTime() + 86400000)) : today;
+  const rounds = S.rounds.filter(r => r.played_on >= from).sort((a, b) => (a.played_on < b.played_on ? -1 : 1));
+  const poll = S.poll && S.poll.play_date >= from ? S.poll : null;
+  if (rounds[0] && (!poll || rounds[0].played_on <= poll.play_date)) return { date: rounds[0].played_on, round: rounds[0] };
+  if (poll) return { date: poll.play_date, round: null, poll };
+  return { date: nextThursday(), round: null };
+};
+const weatherCourse = t => t.round?.course_id || t.poll?.course_id || S.poll?.course_id || DEFAULT_COURSE;
 async function loadWeatherCard() {
-  const cid = weatherCourse(), w = S.weather, tr = todayRound();
-  // heures de jeu = départs du tirage du jour (sinon créneau habituel)
-  try { S.weatherWin = tr ? playWindow(await api.teeTimes(tr.id)) : DEFAULT_WINDOW; } catch { S.weatherWin = DEFAULT_WINDOW; }
+  const t = nextGameDate(), cid = weatherCourse(t), w = S.weather;
+  S.weatherDate = t.date;
+  // heures de jeu = départs du tirage (sinon créneau habituel)
+  try { S.weatherWin = t.round ? playWindow(await api.teeTimes(t.round.id)) : DEFAULT_WINDOW; } catch { S.weatherWin = DEFAULT_WINDOW; }
   if (!(w && w.courseId === cid && Date.now() - w.at < 20 * 60000)) { const next = await loadWeather(cid); if (next) S.weather = next; }
   if (S.screen === 'home') render();
 }
 
 function weatherCard() {
   const w = S.weather; if (!w) return '';
-  const f = windowForecast(w, S.weatherWin || DEFAULT_WINDOW); if (!f) return '';
+  const date = S.weatherDate || nextGameDate().date;
+  const f = windowForecast(w, S.weatherWin || DEFAULT_WINDOW, date); if (!f) return '';
   const arrow = (dir, cls = '') => `<span class="arr ${cls}" style="transform:rotate(${arrowRotation(dir)}deg)" aria-hidden="true">↑</span>`;
   const [ico, label] = sky(f.code), from = windFrom(f.dir);
   const step = f.slots.length > 6 ? 2 : 1;
   const slots = f.slots.filter((_, i) => i % step === 0).map(x => `<div class="wxs"><small>${x.hour}h</small><span class="wxi">${sky(x.code)[0]}</span><b>${x.temp}°</b><span class="wxw">${arrow(x.dir, 'sm')}${x.speed}</span>${x.rain != null && x.rain >= 30 ? `<small class="rain">💧${x.rain}%</small>` : '<small>&nbsp;</small>'}</div>`).join('');
   const t = f.temp[0] === f.temp[1] ? `${f.temp[0]}°C` : `${f.temp[0]}–${f.temp[1]}°C`;
   const spd = f.speedMax - f.speed >= 4 ? `${f.speed}–${f.speedMax}` : `${f.speed}`;
-  return `<div class="card wx"><h3>Météo du jour · ${esc(w.place)}</h3><p class="small wxwin">Pendant la partie, de ${f.win.from}h à ${f.win.to}h</p>
+  return `<div class="card wx"><h3>Météo de la prochaine partie · ${esc(w.place)}</h3><p class="small wxwin">${esc(fmtDate(date).replace(/^./, c => c.toUpperCase()))} · pendant la partie, de ${f.win.from}h à ${f.win.to}h</p>
     <div class="wxnow"><span class="wxbig">${ico}</span><span><b class="wxt">${t}</b><br><small>${esc(label)}${f.rain >= 30 ? ` · pluie possible (${f.rain}%)` : ''}</small></span>
       <span class="wxwind">${arrow(f.dir, 'big')}<span><b>${spd} km/h</b><br><small>vent ${windForce(f.speed)} · du ${esc(from.name)} (${from.short})<br>rafales jusqu'à ${f.gust} km/h</small></span></span></div>
     <div class="wxrow">${slots}</div>
