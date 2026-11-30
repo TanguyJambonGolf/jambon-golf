@@ -6,7 +6,7 @@ import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
 import { buildYear, playerSheet, playerForm } from './year.js';
 import { computeGazette } from './gazette.js';
-import { compressPhoto, photosOfDay, photoStamp } from './photos.js';
+import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
