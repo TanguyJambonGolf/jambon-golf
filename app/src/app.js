@@ -653,7 +653,7 @@ async function startDraw() {
   await loadPoll();
   const pl = S.poll;
   const yes = new Set(S.pollAnswers.filter(a => a.answer === 'oui').map(a => a.player_id));
-  S.draw = { date: pl ? pl.play_date : localDate(), courseId: pl && pl.course_id ? pl.course_id : course.id, pollYes: yes.size, start: c0.start || '08:00', interval: c0.interval || 8, format: 'auto', present: new Set(yes), last, groups: null, times: [], sel: null, forced: [], together: [[]] };
+  S.draw = { date: pl ? pl.play_date : localDate(), courseId: pl && pl.course_id ? pl.course_id : course.id, pollYes: yes.size, start: c0.start || '13:00', interval: c0.interval || 8, format: 'auto', present: new Set(yes), last, groups: null, times: [], sel: null, forced: [], together: [[]] };
   render();
 }
 
@@ -964,7 +964,7 @@ const changes = {
   },
   'draw-field': el => {
     const D = S.draw, f = el.dataset.f; D[f] = el.value;
-    if (f === 'courseId') { const c = S.drawCfg[D.courseId] || {}; D.start = c.start || '08:00'; D.interval = c.interval || 8; D.groups = null; D.forced = []; }
+    if (f === 'courseId') { const c = S.drawCfg[D.courseId] || {}; D.start = c.start || '13:00'; D.interval = c.interval || 8; D.groups = null; D.forced = []; }
     if (f === 'format') { D.groups = null; D.forced = []; }
     if (D.groups && ['start', 'interval'].includes(f)) { try { D.times = teeTimes(D.start, D.groups.length, D.interval); } catch (e) { toast(e.message); } }
     render();

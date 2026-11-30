@@ -16,8 +16,8 @@ export const COURSE_POS = {
 export const DEFAULT_COURSE = 'mont_choisy';
 
 export const TZ = 'Indian/Mauritius';
-/** Créneau habituel d'une partie (départs vers 7h, fin vers 12h) quand aucune journée n'est prévue. */
-export const DEFAULT_WINDOW = { from: 7, to: 12 };
+/** Créneau habituel d'une partie (départs vers 13h, fin vers 18h) quand aucune journée n'est prévue. */
+export const DEFAULT_WINDOW = { from: 13, to: 18 };
 
 /** Adresse de la requête : prévision heure par heure de la journée (vitesses en km/h, heure de Maurice). */
 export function weatherUrl(lat, lon) {
