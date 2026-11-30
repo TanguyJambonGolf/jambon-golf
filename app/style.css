@@ -124,3 +124,4 @@ nav button { font-size:14px; }
 .wxs { display:flex; flex-direction:column; align-items:center; gap:2px; flex:1; font-size:14px; } .wxs.past { opacity:.45; }
 .wxs .wxi { font-size:22px; } .wxw { font-size:13px; white-space:nowrap; } .rain { color:var(--pinktext); }
 .wx a { color:var(--pinktext); } .wxwind { margin-left:0; }
+.wxwin { margin:0 0 4px; }

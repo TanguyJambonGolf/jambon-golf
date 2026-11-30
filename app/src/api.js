@@ -90,6 +90,7 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
       const hole_scores = cards.length ? await getIn('hole_scores', 'card_id', cards.map(c => c.id)) : [];
       return { round, course: round.courses, holes, groups, participations, tees, cards, hole_scores, nearest };
     },
+    teeTimes: async id => (await get(`groups?round_id=eq.${id}&select=tee_time`)).map(g => g.tee_time).filter(Boolean),
     // Tirages passés (du plus ancien au plus récent) : historique importé + journées de la nouvelle appli, pour varier les groupes
     async pairHistory() {
       const [old, rounds, groups, parts] = await Promise.all([
