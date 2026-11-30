@@ -574,6 +574,8 @@ function pollLists() {
 function pollCard() {
   const p = S.poll;
   if (!p) return '';
+  // Plus d'inscription une fois la clôture passée ou le tirage fait : la carte disparaît de l'accueil (l'admin garde l'écran Sondage)
+  if (Date.now() > Date.parse(p.closes_at) || S.rounds.some(r => r.played_on === p.play_date)) return '';
   const L = pollLists(), open = pollOpen(p), mine = L.ans.get(S.actor);
   const btn = (a, t) => `<button class="${mine === a ? 'primary' : 'secondary'}" data-act="poll-answer" data-a="${a}" ${open ? '' : 'disabled'}>${t}</button>`;
   return `<div class="card poll"><h2>${esc(fmtDate(p.play_date).replace(/^./, c => c.toUpperCase()))}</h2>
