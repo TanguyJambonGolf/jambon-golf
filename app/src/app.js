@@ -116,6 +116,16 @@ function toast(msg) { S.toast = msg; render(); setTimeout(() => { if (S.toast ==
 function addOp(op) { queue.add(op); rebuild(); render(); flush(); }
 
 /** Action admin : envoyée tout de suite (pas de file hors ligne), erreur affichée. */
+// Fenêtre de choix net/brut : 48 h à partir de la notification de fin de journée, ensuite seul l'admin peut modifier
+const GROSS_WINDOW_MS = 48 * 3600 * 1000;
+function grossWindow(round) {
+  const t = round?.gross_choice_notified_at ? Date.parse(round.gross_choice_notified_at) : NaN;
+  if (!Number.isFinite(t)) return { open: false, until: null };
+  const until = new Date(t + GROSS_WINDOW_MS);
+  const label = until.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Indian/Mauritius' }).replace(':', 'h');
+  return { open: Date.now() < until.getTime(), until: label };
+}
+
 async function adminDo(fn, after) {
   try { await fn(); if (after) await after(); }
   catch (e) { toast(e.network ? 'Pas de réseau : action admin impossible hors ligne.' : e.message); }
@@ -338,8 +348,10 @@ function screenRecap() {
     if (m.status === 'validee') {
       act = `<p class="note">Validée${m.validatedBy ? ' par ' + esc(m.validatedBy) : ''}. Scores verrouillés.</p>`;
       if (m.playerId === S.actor && !S.players.find(x => x.id === m.playerId)?.is_guest) {
+        const gw = grossWindow(v.round);
         act += m.mode === 'gross' ? '<p class="note"><b>Cette carte compte en brut</b> (ta carte gross).</p>'
-          : `<p class="note">Cette carte compte en <b>net</b>.</p><button class="secondary" data-act="my-gross" data-card="${esc(m.cardId)}">Compter cette carte en brut</button>`;
+          : gw.open ? `<p class="note">Cette carte compte en <b>net</b> (${t.net} pts net · ${t.gross} pts brut). Tu peux choisir le brut jusqu'au ${esc(gw.until)}, ensuite c'est verrouillé.</p><button class="secondary" data-act="my-gross" data-card="${esc(m.cardId)}">Compter cette carte en brut</button>`
+          : '<p class="note">Cette carte compte en <b>net</b> (choix verrouillé : seul l\'admin peut modifier).</p>';
       }
     }
     else {
@@ -385,7 +397,8 @@ function screenSheet() {
     const tags = [c.mode === 'gross' && !c.replaced ? '<span class="tag gross">Gross</span>' : '', c.replaced ? '<span class="tag">Remplacée</span>' : '', sh.counted.has(c.id) ? '<span class="tag ok">Retenue</span>' : '',
       c.status !== 'validee' ? `<span class="tag warn">${STATUS[c.status]}</span>` : ''].join('');
     const act = adm && !c.imported && c.status === 'validee' && !p.is_guest && !(c.mode === 'gross' && !c.replaced) && !c.replaced ? `<button class="link" data-act="setgross" data-card="${esc(c.id)}">Définir comme carte gross</button>` : '';
-    const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter cette carte en brut</button>` : '';
+    const gwS = grossWindow(S.rounds.find(x => x.id === c.roundId));
+    const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
     return `<div class="row col"><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}</div>${act}${mine}</div>`;
   }).join('');
   return `<button class="link" data-act="ranking">‹ Classement</button>

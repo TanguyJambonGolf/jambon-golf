@@ -75,7 +75,7 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
     deletePush: (endpoint, code, actor) => rpc('delete_push_subscription', { p_code: code, p_actor: actor, p_endpoint: endpoint }),
     polls: () => get('polls?select=*,courses(name)&order=play_date.desc&limit=4'),
     pollAnswers: id => get(`poll_answers?poll_id=eq.${id}`),
-    rounds: () => get('rounds?select=id,played_on,status,course_id,courses(name)&order=played_on.desc&limit=40'),
+    rounds: () => get('rounds?select=id,played_on,status,course_id,gross_choice_notified_at,courses(name)&order=played_on.desc&limit=40'),
     async round(id) {
       const [rounds, groups, participations, nearest] = await Promise.all([
         get(`rounds?select=*,courses(id,name)&id=eq.${id}`), get(`groups?round_id=eq.${id}`),
