@@ -6,7 +6,7 @@ import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
 import { buildYear, playerSheet, playerForm } from './year.js';
 import { computeGazette } from './gazette.js';
-import { compressPhoto, photosOfRound, photoStamp } from './photos.js';
+import { compressPhoto, photosOfDay, photoStamp } from './photos.js';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -79,6 +79,7 @@ async function openRound(id) {
   S.roundId = id; S.data = null; S.view = null;
   go('round');
   if (isAdmin()) { try { await loadContacts(); } catch { /* sans contacts */ } }
+  if (!S.yearData) loadYear(seasonNow()).then(render);   // pour la météo du joueur
   await refresh();
   if (S.view) S.groupIdx = Math.max(0, S.view.groups.findIndex(g => g.members.some(m => m.playerId === S.actor)));
   render();
@@ -233,18 +234,14 @@ function weatherCard() {
 // ------------------------------------------------------------------ Photos du 19e trou
 const photoGrid = list => list.length ? `<div class="pgrid">${list.map(p => `<img loading="lazy" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : '';
 
-function photoCard(roundId, title = '📷 19e trou', list = photosOfRound(S.photos, roundId)) {
+function photoCard(roundId, title, list) {
   return `<div class="card"><h3>${title}</h3>${photoGrid(list) || '<p class="small">Pas encore de photo. Poste la première !</p>'}
     <label class="secondary filebtn">${S.photoBusy ? 'Envoi en cours…' : 'Ajouter une photo'}<input type="file" accept="image/*" class="file-in" data-act="photo-add" data-round="${esc(roundId || '')}" ${S.photoBusy ? 'disabled' : ''}></label>
-    <p class="small">Les photos restent dans l'appli. Les meilleures finissent dans la Gazette.</p></div>`;
+    <p class="small">Les photos restent dans l'appli. Celles du jour de jeu peuvent finir dans la Gazette.</p></div>`;
 }
 
-// Accueil : photos libres du groupe ; rattachées à la journée du jour si elle existe (donc reprises dans sa Gazette)
-function photoHome() {
-  const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
-  const r = S.rounds.find(x => x.played_on === today);
-  return photoCard(r?.id || '', '📷 Photos du groupe', S.photos.slice(0, 9));
-}
+// Accueil : photos du groupe, datées ; celles du jour de jeu sont reprises dans la Gazette de la journée
+function photoHome() { return photoCard('', '📷 Photos du groupe', S.photos.slice(0, 9)); }
 
 function photoViewer() {
   const p = S.photoView && S.photos.find(x => x.id === S.photoView);
@@ -265,14 +262,14 @@ function gazetteTeaser() {
   if (!g) return '';
   const first = String(g.body).split('\n\n')[0];
   return `<div class="card gaz"><h3>📰 La Gazette</h3><b>${esc(g.title)}</b><br><small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}</small>
-    <p class="pre">${esc(first)}</p>${photoGrid(photosOfRound(S.photos, g.round_id, true).slice(0, 3))}<button class="secondary" data-act="gaz-list">Lire la Gazette</button></div>`;
+    <p class="pre">${esc(first)}</p>${photoGrid(photosOfDay(S.photos, g.rounds?.played_on, true).slice(0, 3))}<button class="secondary" data-act="gaz-list">Lire la Gazette</button></div>`;
 }
 
 function screenGazette() {
   const adm = isAdmin();
   const list = (adm ? S.gazettes.slice() : published()).map(g => `<div class="card gaz"><h3>${esc(g.title || 'Gazette')}</h3>
       <small>${esc(gazDate(g))}${g.rounds?.courses?.name ? ' · ' + esc(g.rounds.courses.name) : ''}${g.status === 'publiee' ? '' : ' · <span class="tag warn">Brouillon</span>'}</small>
-      <p class="pre">${esc(g.body)}</p>${photoGrid(photosOfRound(S.photos, g.round_id, true))}${adm ? `<button class="secondary" data-act="gaz-edit" data-id="${esc(g.round_id)}">Modifier</button>` : ''}</div>`).join('');
+      <p class="pre">${esc(g.body)}</p>${photoGrid(photosOfDay(S.photos, g.rounds?.played_on, true))}${adm ? `<button class="secondary" data-act="gaz-edit" data-id="${esc(g.round_id)}">Modifier</button>` : ''}</div>`).join('');
   return `<h2>La Gazette de la ligue</h2>${list || '<div class="card"><p>Pas encore de Gazette. La première paraîtra après la prochaine journée.</p></div>'}
     ${adm ? '<p class="note">La Gazette est publiée automatiquement, avec une notification, dès que toutes les cartes de la journée sont validées. Tu peux la modifier ou la retirer ici. Si une carte reste bloquée, tu peux la créer à la main : Journées, ouvrir la journée, « Gérer la journée (admin) », « Gazette de cette journée ».</p>' : ''}`;
 }
@@ -284,7 +281,7 @@ function screenGazEdit() {
   return `<button class="link" data-act="gaz-list">‹ Gazette</button><h2>Gazette${G.date ? ' · ' + esc(fmtDate(G.date)) : ''}</h2>
     ${d.unvalidated ? `<p class="err">⚠ ${d.unvalidated} carte(s) pas encore validée(s) : elles ne comptent pas encore au classement général. Valide-les, puis « Régénérer le texte ».</p>` : ''}
     <div class="card"><p class="small">Texte écrit automatiquement à partir des résultats. Tu peux le modifier librement avant de publier. ${pub ? '<b>Cette Gazette est publiée.</b>' : 'Elle n\'est visible que par toi tant qu\'elle n\'est pas publiée.'}</p>
-      ${(() => { const l = photosOfRound(S.photos, G.round_id); return l.length ? `<p class="small">Photos du 19e trou (${l.length}). Touche une photo pour la retirer de la Gazette ou la remettre. Les photos grisées ne sont pas dans la Gazette.</p><div class="pgrid">${l.map(p => `<img loading="lazy" class="${p.in_gazette === false ? 'off' : ''}" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : ''; })()}
+      ${(() => { const l = photosOfDay(S.photos, G.date); return l.length ? `<p class="small">Photos du jour de jeu (${l.length}). Touche une photo pour la retirer de la Gazette ou la remettre. Les photos grisées ne sont pas dans la Gazette.</p><div class="pgrid">${l.map(p => `<img loading="lazy" class="${p.in_gazette === false ? 'off' : ''}" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : ''; })()}
       <label class="fld">Titre<input type="text" id="gaz-title" data-act="gaz-field" value="${esc(G.title)}"></label>
       <label class="fld">Texte<textarea id="gaz-body" data-act="gaz-field" rows="14">${esc(G.body)}</textarea></label>
       ${pub ? `<button class="primary" data-act="gaz-save">Enregistrer les modifications</button><button class="secondary" data-act="gaz-renotify">Renvoyer la notification à tous</button><button class="secondary" data-act="gaz-unpublish">Retirer (repasser en brouillon)</button>`
@@ -305,8 +302,10 @@ const syncGaz = () => {
   if (t) S.gaz.title = t.value; if (b) S.gaz.body = b.value;
 };
 
+const formIcon = id => { const f = S.yearData && playerForm(S.yearData, id); return f ? ` <span title="${f.label}">${f.icon}</span>` : ''; };
+
 function memberLine(m) {
-  return `<span><b>${esc(m.name)}</b>${m.isGuest ? ' <small>(invité)</small>' : ''}<br><small>HJ ${m.hj} · ${m.tee ? esc(m.tee.name) : ''} · ${STATUS[m.status]}</small></span>
+  return `<span><b>${esc(m.name)}</b>${formIcon(m.playerId)}${m.isGuest ? ' <small>(invité)</small>' : ''}<br><small>HJ ${m.hj} · ${m.tee ? esc(m.tee.name) : ''} · ${STATUS[m.status]}</small></span>
     <span class="pts">${m.totals.net}<small> pts</small><br><small>${m.totals.played}/18</small></span>`;
 }
 
@@ -338,7 +337,6 @@ function screenRound() {
     <div class="card"><h3>Tirage du jour</h3>${v.groups.map(gr => `<div class="dl ${gr.members.some(m => m.playerId === S.actor) ? 'mine' : ''}"><b>${esc(gr.teeTime ? String(gr.teeTime).slice(0, 5) : '--:--')}</b> <span>Groupe ${gr.number}</span><br><small>${gr.members.map(m => esc(m.name) + (m.isGuest ? ' (invité)' : '')).join(' · ')}</small></div>`).join('')}
       ${adm ? `<button class="secondary" data-act="share-open">Partager en images (WhatsApp)</button>${golfSendBlock(v)}` : ''}</div>
     ${mine || adm ? `<div class="card"><h3>Index officiel du jour (groupe ${g.number})</h3><p class="small">${adm ? 'Index MGF, mis à jour automatiquement chaque jeudi matin. Tu peux le corriger ici (admin). Le handicap de jeu se recalcule tout seul.' : 'Index officiel MGF, mis à jour automatiquement chaque jeudi matin. Il n\'est pas modifiable ici.'}</p>${idx}</div>` : ''}
-    ${photoCard(v.round.id)}
     <div class="card"><h3>Classement du jour ${done ? '' : '(provisoire)'}</h3>${rank || '<p>Pas encore de score.</p>'}</div>
     ${v.par3.length ? `<div class="card"><h3>Nearest</h3>${nearest}</div>` : ''}`;
 }
@@ -364,7 +362,7 @@ function screenHole() {
     const pts = empty ? '' : holePoints({ par: hole.par, strokes: sc.strokes, pickup: sc.pickup, received: rec });
     const recTxt = rec > 0 ? ' · ' + '●'.repeat(Math.min(rec, 4)) + ' ' + rec + ' coup' + (rec > 1 ? 's' : '') : rec < 0 ? ' · rend ' + (-rec) : '';
     return `<div class="player ${m.status === 'validee' ? 'locked' : ''}">
-      <div class="pl-top"><b>${esc(m.name)}</b><small>HJ ${m.hj}${recTxt}</small><span class="hp">${pts === '' ? '' : pts + ' pt' + (pts > 1 ? 's' : '')}</span></div>
+      <div class="pl-top"><b>${esc(m.name)}${formIcon(m.playerId)}</b><small>HJ ${m.hj}${recTxt}</small><span class="hp">${pts === '' ? '' : pts + ' pt' + (pts > 1 ? 's' : '')}</span></div>
       ${ed ? `<div class="step"><button class="pm" data-act="step" data-card="${esc(m.cardId)}" data-dir="-1">−</button>
         <button class="val ${empty ? 'proposed' : ''} ${sc.pickup ? 'pick' : ''}" data-act="confirm" data-card="${esc(m.cardId)}">${label}</button>
         <button class="pm" data-act="step" data-card="${esc(m.cardId)}" data-dir="1">+</button></div>

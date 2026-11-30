@@ -8,9 +8,12 @@ export async function compressPhoto(file, max = 1280, quality = 0.78) {
   return new Promise((ok, ko) => c.toBlob(b => (b ? ok(b) : ko(new Error('Photo illisible'))), 'image/jpeg', quality));
 }
 
-// Photos d'une journée, de la plus ancienne à la plus récente ; onlyGazette = seulement celles gardées pour la Gazette
-export const photosOfRound = (photos, roundId, onlyGazette = false) =>
-  (photos || []).filter(p => p.round_id === roundId && (!onlyGazette || p.in_gazette !== false)).sort((a, b) => (a.taken_at < b.taken_at ? -1 : 1));
+// Date (jour) d'une photo à Maurice, AAAA-MM-JJ
+export const photoDay = takenAt => new Date(new Date(takenAt).getTime() + 4 * 3600e3).toISOString().slice(0, 10);
+
+// Photos prises le jour de jeu donné, de la plus ancienne à la plus récente ; onlyGazette = seulement celles gardées pour la Gazette
+export const photosOfDay = (photos, day, onlyGazette = false) =>
+  !day ? [] : (photos || []).filter(p => photoDay(p.taken_at) === String(day).slice(0, 10) && (!onlyGazette || p.in_gazette !== false)).sort((a, b) => (a.taken_at < b.taken_at ? -1 : 1));
 
 // « jeudi 3 décembre · 16:42 » (heure de Maurice)
 export function photoStamp(takenAt) {

@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { photosOfRound, photoStamp } from '../src/photos.js';
+import { photosOfDay, photoStamp } from '../src/photos.js';
 
-test('photosOfRound : filtre par journée, ordre chronologique, option Gazette', () => {
+test('photosOfDay : filtre par jour de jeu (heure de Maurice), ordre chronologique, option Gazette', () => {
   const ps = [
-    { id: 'a', round_id: 'r1', taken_at: '2026-12-03T12:00:00Z', in_gazette: true },
-    { id: 'b', round_id: 'r1', taken_at: '2026-12-03T11:00:00Z', in_gazette: false },
-    { id: 'c', round_id: 'r2', taken_at: '2026-12-10T11:00:00Z', in_gazette: true },
+    { id: 'a', taken_at: '2026-12-03T12:00:00Z', in_gazette: true },
+    { id: 'b', taken_at: '2026-12-03T11:00:00Z', in_gazette: false },
+    { id: 'c', taken_at: '2026-12-10T11:00:00Z', in_gazette: true },
+    { id: 'd', taken_at: '2026-12-03T21:00:00Z', in_gazette: true },   // 01h à Maurice le 4
   ];
-  assert.deepEqual(photosOfRound(ps, 'r1').map(p => p.id), ['b', 'a']);
-  assert.deepEqual(photosOfRound(ps, 'r1', true).map(p => p.id), ['a']);
-  assert.deepEqual(photosOfRound(null, 'r1'), []);
+  assert.deepEqual(photosOfDay(ps, '2026-12-03').map(p => p.id), ['b', 'a']);
+  assert.deepEqual(photosOfDay(ps, '2026-12-03', true).map(p => p.id), ['a']);
+  assert.deepEqual(photosOfDay(null, '2026-12-03'), []);
+  assert.deepEqual(photosOfDay(ps, undefined), []);
 });
 
 test('photoStamp : date et heure de Maurice', () => {
