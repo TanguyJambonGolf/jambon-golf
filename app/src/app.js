@@ -494,6 +494,22 @@ async function sendNotify(type, extra = {}) {
   } catch (e) { toast(e.network ? 'Pas de réseau.' : e.message); }
 }
 
+// Mise à jour des index depuis l'annuaire MGF (même traitement que le passage automatique du jeudi)
+async function syncIndex() {
+  toast('Lecture de l\'annuaire MGF…');
+  try {
+    const r = await api.syncIndex();
+    const ch = r.changes || [];
+    const f = v => (v == null ? '?' : v < 0 ? '+' + Math.abs(v) : v);
+    const txt = ch.length ? `${ch.length} index mis à jour : ${ch.map(c => `${c.name} ${f(c.from)} → ${f(c.to)}`).join(', ')}.` : `${r.checked} joueurs vérifiés, aucun changement.`;
+    const extra = (r.today?.length ? ` Journée du jour recalculée (${r.today.length}).` : '') + (r.skipped?.length ? ` À vérifier : ${r.skipped.map(x => `${x.name} (${x.why})`).join(' ; ')}.` : '');
+    window.alert(txt + extra);
+    try { S.players = await api.players(); } catch { /* rechargé à la prochaine ouverture */ }
+  } catch (e) {
+    window.alert((e.network ? 'Pas de réseau.' : e.message) + '\n\nSi l\'annuaire MGF reste inaccessible : corrige l\'index à la main dans l\'écran de la journée, ou demande-moi de relever les index depuis ton ordinateur.');
+  }
+}
+
 // ------------------------------------------------------------------ envoi du tirage au golf
 async function loadContacts() {
   S.contacts = Object.fromEntries((await api.settings()).filter(x => x.key.startsWith('contact_')).map(x => [x.key.slice(8), x.value]));
@@ -576,6 +592,7 @@ function screenAdmin() {
     <button class="primary" data-act="draw-new">Nouvelle journée · tirage</button>
     <button class="secondary" data-act="poll-admin">Sondage de la semaine</button>
     <button class="secondary" data-act="contacts">Contacts des golfs (envoi du tirage)</button>
+    <button class="secondary" data-act="sync-index">Mettre à jour les index MGF maintenant</button>
     <button class="secondary" data-act="notify-test">Tester les notifications (sur mon téléphone)</button>
     <button class="secondary" data-act="guests">Invités</button>
     <button class="secondary" data-act="settings">Réglages du classement</button>
@@ -784,6 +801,7 @@ const actions = {
   'push-on': () => enablePush(),
   'push-off': () => disablePush(),
   'notify-test': () => sendNotify('test'),
+  'sync-index': () => syncIndex(),
   'notify-draw': () => sendNotify('draw', { round_id: S.roundId }),
   'notify-poll': el => sendNotify(el.dataset.t),
   contacts: async () => { try { S.courses = await api.courses(); await loadContacts(); } catch (e) { return toast(e.message); } go('contacts'); },

@@ -169,6 +169,14 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
       if (!r.ok) throw Object.assign(new Error(j.error || 'Envoi impossible'), r.status >= 500 ? { network: true } : { business: true });
       return j;
     },
+    // Mise à jour des index MGF à la demande (fonction « sync-index », réservée à l'admin connecté)
+    async syncIndex(retry = true) {
+      const r = await raw(`${supabaseUrl}/functions/v1/sync-index`, { method: 'POST', headers: hdr(), body: '{}' });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401 && session && retry) { await auth({ refresh_token: session.refresh_token }, 'refresh_token'); return this.syncIndex(false); }
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Mise à jour impossible'), r.status >= 500 && r.status !== 502 ? { network: true } : { business: true });
+      return j;
+    },
     async createPoll({ play_date, course_id, closes_at }) { return (await insert('polls', [{ play_date, course_id: course_id || null, closes_at }]))[0]; },
     patchPoll: (id, values) => patch('polls', `id=eq.${id}`, values),
     async setPollAnswer(poll_id, player_id, answer) {
