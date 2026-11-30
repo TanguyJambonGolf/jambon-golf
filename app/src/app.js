@@ -116,8 +116,8 @@ function toast(msg) { S.toast = msg; render(); setTimeout(() => { if (S.toast ==
 function addOp(op) { queue.add(op); rebuild(); render(); flush(); }
 
 /** Action admin : envoyée tout de suite (pas de file hors ligne), erreur affichée. */
-// Fenêtre de choix net/brut : 48 h à partir de la notification de fin de journée, ensuite seul l'admin peut modifier
-const GROSS_WINDOW_MS = 48 * 3600 * 1000;
+// Fenêtre de choix net/brut : 24 h à partir de la notification de fin de journée, ensuite seul l'admin peut modifier
+const GROSS_WINDOW_MS = 24 * 3600 * 1000;
 function grossWindow(round) {
   const t = round?.gross_choice_notified_at ? Date.parse(round.gross_choice_notified_at) : NaN;
   if (!Number.isFinite(t)) return { open: false, until: null };
