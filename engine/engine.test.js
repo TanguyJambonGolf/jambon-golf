@@ -241,3 +241,12 @@ test("données des parcours : 11 parcours valides, 1 tee par défaut chacun", ()
   assert.equal(def("mont_choisy"), "Jaune");
   assert.equal(def("heritage_reserve"), "Jaune");
 });
+
+test("classement annuel : la carte finale `double` compte deux fois, sur une seule place", () => {
+  const players = [{ id: "p", name: "P", isGuest: false }];
+  const cards = [card("a", "p", "2026-01-01", 30), card("b", "p", "2026-02-01", 20), card("f1", "p", "2026-12-03", 25), card("f2", "p", "2026-12-04", 35, { double: true })];
+  const r = annualRanking(players, cards, { topN: 2 });
+  assert.equal(r[0].netTotal, 70 + 30);   // 35 x 2 puis 30
+  assert.equal(r[0].netCards.length, 2);
+  assert.equal(r[0].bestNet, 35);
+});

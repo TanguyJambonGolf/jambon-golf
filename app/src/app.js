@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js';
-import { createDemoApi } from './demo.js';
+import { createApi } from './api.js?v=20261202a';
+import { createDemoApi } from './demo.js?v=20261202a';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202a';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -199,10 +199,65 @@ function screenWho() {
 function screenHome() {
   const today = localDate();
   const list = S.rounds.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
-      <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
-  return `${pollCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
+      <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
+  return `${pollCard()}${finaleCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
     ${weatherCard()}${photoHome()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
+}
+
+
+// ------------------------------------------------------------------ Finale : une carte brut obligatoire, une carte net qui compte double
+const finaleInfo = () => S.yearData?.finale || null;
+function finaleWindow() {
+  const f = finaleInfo(); if (!f) return { open: false, until: null };
+  return grossWindow(S.rounds.find(r => r.played_on === f.dates[f.dates.length - 1]));
+}
+const hasGrossCard = pid => !!S.yearData?.cards.some(c => c.playerId === pid && c.mode === 'gross' && !c.replaced && c.status === 'validee');
+
+/** Les parties de finale d'un joueur, avec ce qui compte en brut / double et, si possible, les boutons de choix. */
+function finaleBlock(pid, adm = false) {
+  const f = finaleInfo(), p = S.players.find(x => x.id === pid);
+  if (!f || !p || p.is_guest) return '';
+  const mine = S.yearData.cards.filter(c => c.finale && c.playerId === pid && !c.replaced).sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (!mine.length) return '';
+  const gw = finaleWindow(), own = pid === S.actor && !adm, canAct = adm || (own && gw.open);
+  const gross = hasGrossCard(pid);
+  const day = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const rows = mine.map(c => {
+    const ok = c.status === 'validee';
+    const tag = !ok ? `<span class="tag warn">${STATUS[c.status]}</span>` : c.mode === 'gross' ? '<span class="tag gross">Compte en brut</span>' : c.double ? `<span class="tag ok">Compte double · ${c.net * 2} pts</span>` : '<span class="tag">Net</span>';
+    const gAct = adm ? 'setgross' : 'my-gross', dAct = adm ? 'admin-double' : 'my-double';
+    const btns = canAct && ok && c.mode !== 'gross'
+      ? `<div class="btnrow"><button class="link" data-act="${gAct}" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts)</button>${c.double ? '' : `<button class="link" data-act="${dAct}" data-card="${esc(c.id)}" data-player="${esc(pid)}">Faire compter double</button>`}</div>` : '';
+    return `<div class="row col"><div class="rowtop"><span><b>${esc(day(c.date))}</b></span><span class="pts">${c.net}<small> net</small><br><small>${c.gross} brut</small></span></div><div>${tag}</div>${btns}</div>`;
+  }).join('');
+  const done = mine.every(c => c.status === 'validee');
+  const msg = !done ? 'Les choix s\'ouvrent quand toutes les cartes de la finale sont validées.'
+    : !gross ? (gw.open ? `Il te faut une carte brut : choisis la partie qui compte en brut, l'autre compte double. Choix possible jusqu'au ${esc(gw.until)} ; ensuite l'appli prend la combinaison la plus favorable.` : f.applied ? 'Une carte brut a été attribuée automatiquement (combinaison la plus favorable).' : 'Une carte brut sera attribuée automatiquement (combinaison la plus favorable).')
+    : (gw.open ? `Une de tes parties en net compte double (la meilleure par défaut). Tu peux choisir laquelle jusqu'au ${esc(gw.until)}.` : 'Une de tes parties en net compte double.');
+  return `${rows}<p class="small">${msg}</p>`;
+}
+
+function finaleCard() {
+  const f = finaleInfo(); if (!f) return '';
+  const last = f.dates[f.dates.length - 1];
+  if (localDate(new Date(Date.now() - 14 * 86400000)) > last) return '';   // la finale est loin derrière
+  const dd = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<div class="card"><h2>🏆 Finale</h2>
+    <p class="small">${f.dates.map(dd).map(esc).join(' et ')}. <b>Une des deux parties doit compter en brut</b> (si tu n'as pas encore de carte brut) et <b>une partie en net compte double</b> au classement annuel.</p>${finaleBlock(S.actor)}</div>`;
+}
+
+function finaleAdminCard() {
+  const f = finaleInfo(); if (!f) return '';
+  const ids = [...new Set(S.yearData.cards.filter(c => c.finale).map(c => c.playerId))].filter(id => !S.players.find(p => p.id === id)?.is_guest);
+  const lines = ids.map(id => {
+    const mine = S.yearData.cards.filter(c => c.finale && c.playerId === id && !c.replaced);
+    const g = hasGrossCard(id) ? (mine.some(c => c.mode === 'gross') ? 'brut choisi' : 'brut déjà acquis') : 'brut à choisir';
+    return `<li><b>${esc(S.players.find(p => p.id === id)?.display_name || '')}</b> : ${esc(g)}${mine.some(c => c.double) ? ' · double ✓' : ''}</li>`;
+  }).join('');
+  return `<div class="card"><h3>🏆 Finale</h3><ul class="small">${lines || '<li>Aucune carte pour le moment.</li>'}</ul>
+    <p class="small">Les joueurs sans carte brut la reçoivent automatiquement 24 h après la dernière validation (${f.applied ? 'déjà fait' : 'pas encore fait'}).</p>
+    <button class="secondary" data-act="finale-apply">Attribuer les cartes brut maintenant</button></div>`;
 }
 
 // ------------------------------------------------------------------ Météo du jour (Open-Meteo), limitée aux heures de jeu
@@ -408,6 +463,7 @@ function screenRecap() {
         act += m.mode === 'gross' ? '<p class="note"><b>Cette carte compte en brut</b> (ta carte gross).</p>'
           : gw.open ? `<p class="note">Cette carte compte en <b>net</b> (${t.net} pts net · ${t.gross} pts brut). Tu peux choisir le brut jusqu'au ${esc(gw.until)}, ensuite c'est verrouillé.</p><button class="secondary" data-act="my-gross" data-card="${esc(m.cardId)}">Compter cette carte en brut</button>`
           : '<p class="note">Cette carte compte en <b>net</b> (choix verrouillé : seul l\'admin peut modifier).</p>';
+        if (finaleInfo()?.dates.includes(v.round?.played_on)) act += '<p class="note">🏆 Finale : tes choix (brut, partie double) sont sur l\'accueil.</p>';
       }
     }
     else {
@@ -465,6 +521,7 @@ function screenSheet() {
     ${(() => { const f = playerForm(Y, p.id); return f ? `<p class="goal">${f.icon} Forme : <b>${f.label}</b> <small>(${f.recent} pts de moyenne sur les 3 dernières cartes, contre ${f.before} avant)</small></p>` : ''; })()}
     <p class="goal">🎯 Score à battre : <b>${sh.lowestCounted ?? '–'}</b> <small>${sh.lowestCounted != null ? `(plus bas des ${sh.topN} cartes retenues)` : `(moins de ${sh.topN} cartes : tout score compte)`}</small></p>
     ${sh.pending ? `<p class="small">${sh.pending} carte(s) pas encore validée(s)</p>` : ''}`}</div>
+    ${(() => { const b = finaleBlock(p.id, adm); return b ? `<div class="card"><h3>🏆 Finale</h3>${b}</div>` : ''; })()}
     <div class="card"><h3>Cartes ${S.year}</h3>${list || '<p>Aucune carte.</p>'}</div>`;
 }
 
@@ -680,6 +737,7 @@ function screenAdmin() {
     <button class="secondary" data-act="settings">Réglages du classement</button>
     <button class="secondary" data-act="code">Lien d'accès WhatsApp</button>
     <button class="secondary" data-act="admin-logout">Se déconnecter</button></div>
+    ${finaleAdminCard()}
     <p class="note">Pour corriger une journée : Journées, ouvrir la journée, « Gérer la journée (admin) ». Pour la carte gross : Classement, ouvrir le joueur.</p>`;
 }
 
@@ -896,6 +954,15 @@ const actions = {
     if (!window.confirm('Cette carte devient ta carte brut : elle sort définitivement du classement net. Ta carte brut actuelle, s\'il y en a une, est remplacée et ne revient jamais au net. Confirmer ?')) return;
     adminDo(() => api.setMyGross(el.dataset.card, S.code, S.actor), async () => { toast('Carte comptée en brut.'); await loadYear(); if (S.roundId) await reloadRound?.(); render(); });
   },
+  'my-double': el => {
+    if (!window.confirm('Cette partie compte double au classement annuel (une seule partie peut compter double). Confirmer ?')) return;
+    adminDo(() => api.setMyDouble(el.dataset.card, S.code, S.actor), async () => { toast('Partie comptée double.'); await loadYear(); render(); });
+  },
+  'admin-double': el => {
+    const all = S.yearData.cards.filter(c => c.finale && c.playerId === el.dataset.player).map(c => c.id);
+    adminDo(() => api.setDouble(all, el.dataset.card), async () => { toast('Partie comptée double.'); await loadYear(); render(); });
+  },
+  'finale-apply': () => { if (window.confirm('Attribuer maintenant une carte brut aux joueurs qui n\'en ont pas (combinaison la plus favorable) ?')) adminDo(() => api.finaleApply(true), async () => { toast('Cartes brut attribuées.'); await loadYear(); render(); }); },
   'notify-draw': () => sendNotify('draw', { round_id: S.roundId }),
   'notify-poll': el => sendNotify(el.dataset.t),
   contacts: async () => { try { S.courses = await api.courses(); await loadContacts(); } catch (e) { return toast(e.message); } go('contacts'); },

@@ -1,5 +1,5 @@
 // Données de l'année : classement annuel, fiches joueur, nearest annuel, suivi des invités. Pur, testable avec Node.
-import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js';
+import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261202a';
 
 /**
  * data : { rounds[], participations[], cards[], hole_scores[], holes[], tees[], nearest[], settings[] }
@@ -19,6 +19,7 @@ export function buildYear(data, players, year) {
   }
   const set = Object.fromEntries((data.settings || []).map(s => [s.key, s.value]));
   const topN = Number(set.top_n ?? DEFAULTS.topN), guestLimit = Number(set.guest_limit ?? DEFAULTS.guestLimit);
+  const finaleDates = (set.finale && Array.isArray(set.finale.dates) ? set.finale.dates : []).map(String);
 
   const cards = [];
   for (const c of data.cards) {
@@ -29,9 +30,11 @@ export function buildYear(data, players, year) {
     cards.push({
       id: c.id, playerId: pa.player_id, roundId: r.id, courseId: r.course_id, date: r.played_on, status: c.status, mode: c.mode,
       excludedFromNet: !!c.excluded_from_net, replaced: !!c.replaced, net: t.net, gross: t.gross, strokes: t.strokesTotal, played: t.played,
-      hj: pa.playing_handicap, index: pa.handicap_index,
+      hj: pa.playing_handicap, index: pa.handicap_index, double: false, doubleChoice: !!c.double_pts,
+      finale: finaleDates.includes(String(r.played_on).slice(0, 10)),
     });
   }
+  markDoubles(cards);
   // Historique importé de l'ancienne appli : un score Stableford par joueur et par journée, sans détail trou par trou
   for (const h of data.history_scores || []) {
     if (String(h.played_on).slice(0, 4) !== String(year)) continue;
@@ -53,7 +56,7 @@ export function buildYear(data, players, year) {
     .map(p => ({ guestId: p.player_id, roundId: p.round_id, date: roundOf.get(p.round_id).played_on }));
   const guests = players.filter(p => p.is_guest).map(g => ({ player: g, ...guestStatus(guestParts, g.id, year, guestLimit) })).filter(g => g.count > 0);
 
-  return { year, topN, guestLimit, cards, ranking, nearest, guests };
+  return { year, topN, guestLimit, cards, ranking, nearest, guests, finale: finaleDates.length ? { dates: finaleDates, applied: !!set.finale?.applied } : null };
 }
 
 /** Fiche d'un joueur : cartes de l'année (les plus récentes d'abord), cartes retenues, moyenne, meilleure carte. */
@@ -88,4 +91,21 @@ export function playerForm(year, playerId, { last = 3, minBefore = 3 } = {}) {
   const diff = Math.round((recent - before) * 10) / 10;
   const [icon, label] = diff >= 3 ? ['🔥', 'En feu'] : diff >= 1 ? ['☀️', 'Beau fixe'] : diff > -3 ? ['⛅', 'Variable'] : ['⛈️', 'Orageux'];
   return { icon, label, diff, recent: Math.round(recent * 10) / 10, before: Math.round(before * 10) / 10 };
+}
+
+/**
+ * Finale : pour chaque joueur, une carte net validée de la finale compte double (une seule).
+ * C'est celle que le joueur a choisie ; sans choix, la meilleure carte net (à égalité, la plus récente).
+ */
+export function markDoubles(cards) {
+  const by = new Map();
+  for (const c of cards) {
+    if (!c.finale || c.status !== 'validee' || c.mode !== 'net' || c.excludedFromNet || c.replaced) continue;
+    if (!by.has(c.playerId)) by.set(c.playerId, []);
+    by.get(c.playerId).push(c);
+  }
+  for (const list of by.values()) {
+    const chosen = list.find(c => c.doubleChoice) || list.slice().sort((a, b) => b.net - a.net || (a.date < b.date ? 1 : -1))[0];
+    chosen.double = true;
+  }
 }

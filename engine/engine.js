@@ -130,13 +130,15 @@ export function annualRanking(players, cards, { topN = DEFAULTS.topN } = {}) {
     .filter((p) => !p.isGuest)
     .map((p) => {
       const mine = cards.filter((c) => c.playerId === p.id && c.status === "validee");
+      // Finale : la carte `double` compte deux fois ses points, sur une seule place parmi les meilleures cartes
+      const pts = (c) => c.net * (c.double ? 2 : 1);
       const netPool = mine
         .filter((c) => c.mode === "net" && !c.excludedFromNet && !c.replaced)
-        .sort((a, b) => b.net - a.net || (a.date < b.date ? -1 : 1));
+        .sort((a, b) => pts(b) - pts(a) || (a.date < b.date ? -1 : 1));
       const counted = netPool.slice(0, topN);
       const grossCard =
         mine.filter((c) => c.mode === "gross" && !c.replaced).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
-      const netTotal = counted.reduce((s, c) => s + c.net, 0);
+      const netTotal = counted.reduce((s, c) => s + pts(c), 0);
       const grossPoints = grossCard ? grossCard.gross : 0;
       return {
         playerId: p.id,
@@ -146,7 +148,7 @@ export function annualRanking(players, cards, { topN = DEFAULTS.topN } = {}) {
         grossCard,
         grossPoints,
         total: netTotal + grossPoints,
-        bestNet: netPool.length ? netPool[0].net : 0,
+        bestNet: netPool.length ? Math.max(...netPool.map((c) => c.net)) : 0,
       };
     });
   return rankRows(rows, (r) => [r.total, r.bestNet, r.grossPoints]);

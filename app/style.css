@@ -163,3 +163,5 @@ nav button { font-size:14px; }
 .fi-goal { background:var(--navy); color:#fff; border-radius:16px; padding:18px; text-align:center; } .fi-goal .fi-lab { color:#F2A3C3; letter-spacing:.14em; }
 .fi-goal b { display:block; font-family:var(--display); font-weight:400; font-size:20px; line-height:1.3; margin-top:8px; }
 .nameb { background:none; padding:0; box-shadow:none; font-weight:700; text-align:left; color:inherit; text-decoration:underline dotted; text-underline-offset:3px; }
+
+.btnrow { display:flex; gap:14px; flex-wrap:wrap; }

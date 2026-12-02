@@ -187,6 +187,9 @@ export async function createDemoApi(storage) {
       for (const o of st.cards) { const op = partOf(o); if (op.player_id === pa.player_id && o.mode === 'gross' && !o.replaced && o.id !== cardId) Object.assign(o, { replaced: true, excluded_from_net: true }); }
       Object.assign(c, { mode: 'gross', excluded_from_net: true, replaced: false }); save();
     },
+    async setMyDouble(cardId) { const c = cardOf(cardId); c.double_pts = true; save(); },
+    async setDouble(all, chosen) { needAdmin(); for (const id of all) cardOf(id).double_pts = id === chosen; save(); },
+    async finaleApply() { needAdmin(); },
     async resetGross(cardId, reason) {
       needAdmin(); if (!String(reason || '').trim()) throw fail('Motif obligatoire');
       Object.assign(cardOf(cardId), { mode: 'net', excluded_from_net: false, replaced: false }); save();
