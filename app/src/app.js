@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202f';
-import { createDemoApi } from './demo.js?v=20261202f';
+import { createApi } from './api.js?v=20261202g';
+import { createDemoApi } from './demo.js?v=20261202g';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202f';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202g';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -640,7 +640,7 @@ async function enablePush() {
     const j = sub.toJSON();
     await api.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, S.code, S.actor);
     ls.setItem('golf.pushActor', S.actor);
-    S.push = { state: 'on' }; toast('Notifications activées sur ce téléphone.');
+    S.push = { state: 'on', soundTip: true }; toast('Notifications activées sur ce téléphone.'); render();
   } catch (e) { toast('Activation impossible : ' + (e.message || e)); await refreshPush(); render(); }
 }
 
@@ -655,6 +655,7 @@ async function disablePush() {
 
 function pushCard() {
   const st = S.push.state;
+  if (st === 'on' && S.push.soundTip) return `<div class="card"><h3>🔔 Notifications activées</h3><p class="small">Pour les entendre sonner, active aussi le son : Réglages du téléphone, Notifications, Jambon Golf, puis « Sons » (et autorise « Alertes » et « Bannières »). Vérifie aussi que le mode silencieux ou Concentration n'est pas actif.</p><div class="btnrow"><button class="secondary" data-act="push-beep">Tester le son</button><button class="primary" data-act="push-tip-ok">C'est fait</button></div></div>`;
   if (st === 'on' || st === 'demo' || st === 'unknown' || st === 'unsupported') return st === 'on' ? '<p class="note">🔔 Notifications activées. <button class="link" data-act="push-off">Désactiver</button></p>' : '';
   if (st === 'ios-install') return `<div class="card"><h3>🔔 Notifications</h3><p class="small">Sur iPhone, ajoute d'abord l'appli à l'écran d'accueil : bouton Partager, puis « Sur l'écran d'accueil ». Ouvre-la ensuite depuis l'icône pour activer les notifications.</p></div>`;
   if (st === 'denied') return `<div class="card"><h3>🔔 Notifications</h3><p class="small">Les notifications sont bloquées pour cette appli. Autorise-les dans les réglages du téléphone (Notifications), puis reviens ici.</p></div>`;
@@ -986,6 +987,8 @@ const actions = {
   'gaz-delete': () => { if (window.confirm('Supprimer définitivement cette Gazette ?')) adminDo(async () => { await api.deleteGazette(S.gaz.round_id); S.gaz = null; await loadGazettes(); }, async () => go('gazette')); },
   'push-on': () => enablePush(),
   'push-off': () => disablePush(),
+  'push-beep': () => beep(),
+  'push-tip-ok': () => { S.push = { state: 'on' }; render(); },
   'notify-test': () => sendNotify('test'),
   'sync-index': () => syncIndex(),
   'my-gross': el => {
