@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202a';
-import { createDemoApi } from './demo.js?v=20261202a';
+import { createApi } from './api.js?v=20261202c';
+import { createDemoApi } from './demo.js?v=20261202c';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202a';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202c';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -152,6 +152,12 @@ async function adminDo(fn, after) {
 
 window.addEventListener('online', () => flush());
 setInterval(() => { if (['round', 'hole', 'recap'].includes(S.screen)) (queue.size ? flush() : refresh()); }, 10000);
+// Finale : dès qu'une carte est validée, on recharge le classement de l'année pour ouvrir les choix (brut, partie double) sans attendre
+setInterval(() => {
+  if (S.screen !== 'recap' || !finaleInfo() || !S.view) return;
+  const stale = S.view.groups.some(g => g.members.some(m => m.status === 'validee' && S.yearData?.cards.some(c => c.id === m.cardId && c.status !== 'validee')));
+  if (stale) loadYear(seasonNow()).then(render);
+}, 5000);
 
 // ------------------------------------------------------------------ affichage
 function render() {
@@ -208,10 +214,8 @@ function screenHome() {
 
 // ------------------------------------------------------------------ Finale : une carte brut obligatoire, une carte net qui compte double
 const finaleInfo = () => S.yearData?.finale || null;
-function finaleWindow() {
-  const f = finaleInfo(); if (!f) return { open: false, until: null };
-  return grossWindow(S.rounds.find(r => r.played_on === f.dates[f.dates.length - 1]));
-}
+// Le choix est ouvert dès que les cartes du joueur sont validées, jusqu'à l'attribution (automatique peu après la dernière validation, ou par l'admin)
+const finaleOpen = cards => { const f = finaleInfo(); return !!f && !f.applied && cards.length > 0 && cards.every(c => c.status === 'validee'); };
 const hasGrossCard = pid => !!S.yearData?.cards.some(c => c.playerId === pid && c.mode === 'gross' && !c.replaced && c.status === 'validee');
 
 /** Les parties de finale d'un joueur, avec ce qui compte en brut / double et, si possible, les boutons de choix. */
@@ -220,7 +224,7 @@ function finaleBlock(pid, adm = false) {
   if (!f || !p || p.is_guest) return '';
   const mine = S.yearData.cards.filter(c => c.finale && c.playerId === pid && !c.replaced).sort((a, b) => (a.date < b.date ? -1 : 1));
   if (!mine.length) return '';
-  const gw = finaleWindow(), own = pid === S.actor && !adm, canAct = adm || (own && gw.open);
+  const open = finaleOpen(mine), own = pid === S.actor && !adm, canAct = adm || (own && open);
   const gross = hasGrossCard(pid);
   const day = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const rows = mine.map(c => {
@@ -232,9 +236,9 @@ function finaleBlock(pid, adm = false) {
     return `<div class="row col"><div class="rowtop"><span><b>${esc(day(c.date))}</b></span><span class="pts">${c.net}<small> net</small><br><small>${c.gross} brut</small></span></div><div>${tag}</div>${btns}</div>`;
   }).join('');
   const done = mine.every(c => c.status === 'validee');
-  const msg = !done ? 'Les choix s\'ouvrent quand toutes les cartes de la finale sont validées.'
-    : !gross ? (gw.open ? `Il te faut une carte brut : choisis la partie qui compte en brut, l'autre compte double. Choix possible jusqu'au ${esc(gw.until)} ; ensuite l'appli prend la combinaison la plus favorable.` : f.applied ? 'Une carte brut a été attribuée automatiquement (combinaison la plus favorable).' : 'Une carte brut sera attribuée automatiquement (combinaison la plus favorable).')
-    : (gw.open ? `Une de tes parties en net compte double (la meilleure par défaut). Tu peux choisir laquelle jusqu'au ${esc(gw.until)}.` : 'Une de tes parties en net compte double.');
+  const msg = !done ? 'Les choix s\'ouvrent dès que tes deux cartes sont validées.'
+    : !gross ? (open ? 'Il te faut une carte brut : choisis maintenant la partie qui compte en brut, l\'autre compte double. Les choix ferment avant la remise des prix ; sans choix, l\'appli prend la combinaison la plus favorable.' : f.applied ? 'Une carte brut a été attribuée automatiquement (combinaison la plus favorable).' : 'Une carte brut sera attribuée automatiquement (combinaison la plus favorable).')
+    : (open ? 'Une de tes parties en net compte double (la meilleure par défaut). Tu peux choisir laquelle maintenant, avant la remise des prix.' : 'Une de tes parties en net compte double.');
   return `${rows}<p class="small">${msg}</p>`;
 }
 
@@ -256,7 +260,7 @@ function finaleAdminCard() {
     return `<li><b>${esc(S.players.find(p => p.id === id)?.display_name || '')}</b> : ${esc(g)}${mine.some(c => c.double) ? ' · double ✓' : ''}</li>`;
   }).join('');
   return `<div class="card"><h3>🏆 Finale</h3><ul class="small">${lines || '<li>Aucune carte pour le moment.</li>'}</ul>
-    <p class="small">Les joueurs sans carte brut la reçoivent automatiquement 24 h après la dernière validation (${f.applied ? 'déjà fait' : 'pas encore fait'}).</p>
+    <p class="small">Les joueurs sans carte brut la reçoivent automatiquement ${f.windowMinutes} min après la dernière validation (${f.applied ? 'déjà fait : les choix des joueurs sont fermés' : 'pas encore fait'}). Appuie sur le bouton pour fermer les choix tout de suite, juste avant la remise des prix.</p>
     <button class="secondary" data-act="finale-apply">Attribuer les cartes brut maintenant</button></div>`;
 }
 
@@ -459,11 +463,11 @@ function screenRecap() {
     if (m.status === 'validee') {
       act = `<p class="note">Validée${m.validatedBy ? ' par ' + esc(m.validatedBy) : ''}. Scores verrouillés.</p>`;
       if (m.playerId === S.actor && !S.players.find(x => x.id === m.playerId)?.is_guest) {
-        const gw = grossWindow(v.round);
-        act += m.mode === 'gross' ? '<p class="note"><b>Cette carte compte en brut</b> (ta carte gross).</p>'
+        const gw = grossWindow(v.round), fin = !!finaleInfo()?.dates.includes(v.round?.played_on);
+        if (fin) act += `<h3>🏆 Finale : tes choix</h3>${finaleBlock(m.playerId)}`;
+        else act += m.mode === 'gross' ? '<p class="note"><b>Cette carte compte en brut</b> (ta carte gross).</p>'
           : gw.open ? `<p class="note">Cette carte compte en <b>net</b> (${t.net} pts net · ${t.gross} pts brut). Tu peux choisir le brut jusqu'au ${esc(gw.until)}, ensuite c'est verrouillé.</p><button class="secondary" data-act="my-gross" data-card="${esc(m.cardId)}">Compter cette carte en brut</button>`
           : '<p class="note">Cette carte compte en <b>net</b> (choix verrouillé : seul l\'admin peut modifier).</p>';
-        if (finaleInfo()?.dates.includes(v.round?.played_on)) act += '<p class="note">🏆 Finale : tes choix (brut, partie double) sont sur l\'accueil.</p>';
       }
     }
     else {
@@ -510,7 +514,7 @@ function screenSheet() {
       c.status !== 'validee' ? `<span class="tag warn">${STATUS[c.status]}</span>` : ''].join('');
     const act = adm && !c.imported && c.status === 'validee' && !p.is_guest && !(c.mode === 'gross' && !c.replaced) && !c.replaced ? `<button class="link" data-act="setgross" data-card="${esc(c.id)}">Définir comme carte gross</button>` : '';
     const gwS = grossWindow(S.rounds.find(x => x.id === c.roundId));
-    const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
+    const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && !c.finale && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
     return `<div class="row col"><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}</div>${act}${mine}</div>`;
   }).join('');
   const fp = S.profiles[p.id];

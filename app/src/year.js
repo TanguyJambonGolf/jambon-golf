@@ -1,5 +1,5 @@
 // Données de l'année : classement annuel, fiches joueur, nearest annuel, suivi des invités. Pur, testable avec Node.
-import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261202a';
+import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261202c';
 
 /**
  * data : { rounds[], participations[], cards[], hole_scores[], holes[], tees[], nearest[], settings[] }
@@ -56,7 +56,7 @@ export function buildYear(data, players, year) {
     .map(p => ({ guestId: p.player_id, roundId: p.round_id, date: roundOf.get(p.round_id).played_on }));
   const guests = players.filter(p => p.is_guest).map(g => ({ player: g, ...guestStatus(guestParts, g.id, year, guestLimit) })).filter(g => g.count > 0);
 
-  return { year, topN, guestLimit, cards, ranking, nearest, guests, finale: finaleDates.length ? { dates: finaleDates, applied: !!set.finale?.applied } : null };
+  return { year, topN, guestLimit, cards, ranking, nearest, guests, finale: finaleDates.length ? { dates: finaleDates, applied: !!set.finale?.applied, windowMinutes: Number(set.finale?.window_minutes ?? 30) } : null };
 }
 
 /** Fiche d'un joueur : cartes de l'année (les plus récentes d'abord), cartes retenues, moyenne, meilleure carte. */
