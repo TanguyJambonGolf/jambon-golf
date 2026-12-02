@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202c';
-import { createDemoApi } from './demo.js?v=20261202c';
+import { createApi } from './api.js?v=20261202d';
+import { createDemoApi } from './demo.js?v=20261202d';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202c';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202d';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -204,7 +204,10 @@ function screenWho() {
 
 function screenHome() {
   const today = localDate();
-  const list = S.rounds.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
+  // À venir et du jour d'abord (la plus proche en premier), puis les journées passées (la plus récente en premier)
+  const upcoming = S.rounds.filter(r => r.played_on >= today).sort((a, b) => (a.played_on < b.played_on ? -1 : 1));
+  const past = S.rounds.filter(r => r.played_on < today).sort((a, b) => (a.played_on < b.played_on ? 1 : -1));
+  const list = [...upcoming, ...past].map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
   return `${pollCard()}${finaleCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
     ${weatherCard()}${photoHome()}${pushCard()}
