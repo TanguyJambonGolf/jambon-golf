@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202e';
-import { createDemoApi } from './demo.js?v=20261202e';
+import { createApi } from './api.js?v=20261202f';
+import { createDemoApi } from './demo.js?v=20261202f';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202e';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202f';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -595,6 +595,22 @@ function screenAdminLogin() {
 }
 
 // ------------------------------------------------------------------ notifications (Web Push)
+// Pas de zoom (pincement ou double-tap) ; bip quand une notification arrive appli ouverte
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+let lastTap = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTap < 350) e.preventDefault(); lastTap = n; }, { passive: false });
+let audioCtx = null;
+const unlockAudio = () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch { /* pas de son */ } };
+document.addEventListener('click', unlockAudio); document.addEventListener('touchstart', unlockAudio, { passive: true });
+function beep() {
+  try {
+    unlockAudio(); if (!audioCtx) return;
+    [0, 0.22].forEach((at, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = i ? 1175 : 880; o.connect(g); g.connect(audioCtx.destination);
+      const t = audioCtx.currentTime + at; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.start(t); o.stop(t + 0.2); });
+  } catch { /* pas de son */ }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'push-sound' && document.visibilityState === 'visible') beep(); });
+
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

@@ -5,9 +5,15 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Jambon Golf', {
-    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || undefined, data: { url: d.url || self.registration.scope },
-  }));
+  // Son : notification jamais silencieuse, renotify pour que même une notification de même tag sonne et vibre
+  const tag = d.tag || 'jambon';
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'Jambon Golf', {
+      body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag, renotify: true, silent: false, vibrate: [200, 100, 200], data: { url: d.url || self.registration.scope },
+    }),
+    // appli ouverte au premier plan : elle joue un bip (le système n'en joue pas toujours)
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => list.forEach(c => c.postMessage({ type: 'push-sound' }))),
+  ]));
 });
 
 self.addEventListener('notificationclick', e => {
