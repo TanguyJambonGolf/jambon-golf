@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202g';
-import { createDemoApi } from './demo.js?v=20261202g';
+import { createApi } from './api.js?v=20261202h';
+import { createDemoApi } from './demo.js?v=20261202h';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202g';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202h';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -176,6 +176,7 @@ setInterval(() => {
 
 // ------------------------------------------------------------------ affichage
 function render() {
+  document.body.classList.toggle('noz', ['hole', 'recap'].includes(S.screen));
   const y = window.scrollY;
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
     ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit }[S.screen];
@@ -595,10 +596,11 @@ function screenAdminLogin() {
 }
 
 // ------------------------------------------------------------------ notifications (Web Push)
-// Pas de zoom (pincement ou double-tap) ; bip quand une notification arrive appli ouverte
-['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+// Zoom bloqué uniquement sur les écrans de saisie de score ; bip quand une notification arrive appli ouverte
+const noZoom = () => ['hole', 'recap'].includes(S.screen);
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => { if (noZoom()) e.preventDefault(); }));
 let lastTap = 0;
-document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTap < 350) e.preventDefault(); lastTap = n; }, { passive: false });
+document.addEventListener('touchend', e => { const n = Date.now(); if (noZoom() && n - lastTap < 350) e.preventDefault(); lastTap = n; }, { passive: false });
 let audioCtx = null;
 const unlockAudio = () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch { /* pas de son */ } };
 document.addEventListener('click', unlockAudio); document.addEventListener('touchstart', unlockAudio, { passive: true });

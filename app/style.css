@@ -14,7 +14,8 @@
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body, button, a, input, select, label { touch-action: manipulation; }   /* pas de zoom au double-tap */
+html, body, button, a, input, select, label { touch-action: manipulation; }   /* pas de zoom au double-tap (le pincement reste possible) */
+body.noz, body.noz * { touch-action: pan-x pan-y; }   /* saisie de score : aucun zoom */
 body { margin:0; font:16px/1.4 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--t); padding-bottom:env(safe-area-inset-bottom); }
 h2, h3, header b { font-family:var(--display); font-weight:400; letter-spacing:.01em; }
 header { position:sticky; top:0; z-index:5; display:flex; gap:8px; align-items:center; background:var(--navy); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 14px 14px; }
