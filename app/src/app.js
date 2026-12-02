@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202d';
-import { createDemoApi } from './demo.js?v=20261202d';
+import { createApi } from './api.js?v=20261202e';
+import { createDemoApi } from './demo.js?v=20261202e';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202d';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202e';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -30,6 +30,9 @@ const S = {
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
+// Journée privée (partie de test) : visible seulement par les joueurs listés et par l'admin
+const canSeeRound = r => !r.visible_to || isAdmin() || r.visible_to.includes(S.actor);
+const visibleRounds = rs => rs.filter(canSeeRound);
 
 // ------------------------------------------------------------------ démarrage
 async function boot() {
@@ -75,7 +78,7 @@ async function loadGazettes() { try { S.gazettes = await api.gazettes(); } catch
 
 async function openHome() {
   S.roundId = null;
-  try { S.rounds = await api.rounds(); S.online = true; }
+  try { S.rounds = visibleRounds(await api.rounds()); S.online = true; }
   catch { S.online = false; }
   await loadPoll();
   await loadGazettes();
@@ -100,7 +103,19 @@ async function openRound(id) {
 async function loadYear(y = S.year) {
   S.year = y;
   try {
-    const d = await api.year(y); S.yearData = buildYear(d, S.players, y); S.online = true;
+    const d = await api.year(y);
+    // les journées privées disparaissent aussi du classement pour les joueurs non concernés
+    const hidden = new Set(d.rounds.filter(r => !canSeeRound(r)).map(r => r.id));
+    if (hidden.size) {
+      d.rounds = d.rounds.filter(r => !hidden.has(r.id));
+      const parts = new Set(d.participations.filter(p => !hidden.has(p.round_id)).map(p => p.id));
+      d.participations = d.participations.filter(p => parts.has(p.id));
+      const cards = new Set(d.cards.filter(c => parts.has(c.participation_id)).map(c => c.id));
+      d.cards = d.cards.filter(c => cards.has(c.id));
+      d.hole_scores = d.hole_scores.filter(h => cards.has(h.card_id));
+      d.nearest = d.nearest.filter(n => !hidden.has(n.round_id));
+    }
+    S.yearData = buildYear(d, S.players, y); S.online = true;
     // saison précédente : sert à la météo du joueur en début d'année (pas assez de cartes la nouvelle saison)
     if (y > FIRST_YEAR) { try { S.yearData.prevCards = buildYear(await api.year(y - 1), S.players, y - 1).cards; } catch { /* facultatif */ } }
   } catch { S.online = false; }
@@ -856,7 +871,7 @@ async function saveDraw() {
     await api.saveDraw({ round_id: round.id, groups: D.groups.map((g, i) => ({ number: i + 1, tee_time: times[i], marker_player_id: g.markerId,
       members: g.players.map(p => { const tee = teesOf(D.courseId).find(t => t.id === p.teeId); const idx = Number.isFinite(p.index) ? p.index : 0; return { player_id: p.id, tee_id: p.teeId, index: idx, playing: hjFor(tee, idx) }; }) })) });
     await api.setRoundStatus(round.id, 'en_cours');
-    S.draw = null; S.rounds = await api.rounds(); await openRound(round.id);
+    S.draw = null; S.rounds = visibleRounds(await api.rounds()); await openRound(round.id);
     toast('Journée créée. Envoie le tirage dans WhatsApp.');
   });
 }
@@ -1028,7 +1043,7 @@ const actions = {
   // classement
   ranking: () => openRanking(),
   year: el => { const y = S.year + +el.dataset.d; if (y >= FIRST_YEAR) openRanking(y); },
-  sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : 'ranking'; if (!S.rounds.length) S.rounds = await api.rounds().catch(() => []); go('sheet'); loadProfile(S.sheetId); },
+  sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : 'ranking'; if (!S.rounds.length) S.rounds = visibleRounds(await api.rounds().catch(() => [])); go('sheet'); loadProfile(S.sheetId); },
   'back-round': () => go('round'),
   'profiles-toggle': () => {
     const on = !S.profilePublic;
