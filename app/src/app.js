@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202k';
-import { createDemoApi } from './demo.js?v=20261202k';
+import { createApi } from './api.js?v=20261202l';
+import { createDemoApi } from './demo.js?v=20261202l';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202k';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202l';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -270,7 +270,7 @@ function finaleCard() {
     <p class="small">${f.dates.map(dd).map(esc).join(' et ')}. <b>Une des deux parties doit compter en brut</b> (si tu n'as pas encore de carte brut) et <b>une partie en net compte double</b> au classement annuel.</p>${finaleBlock(S.actor)}</div>${finaleRankingCard(f)}`;
 }
 
-// Classement de la finale : points net des deux journées additionnés
+// Classement de la finale : points des deux journées additionnés, en net puis en brut
 function finaleRankingCard(f) {
   const cards = (S.yearData?.cards || []).filter(c => c.finale && !c.replaced && c.played > 0 && f.dates.includes(c.date));
   const byP = new Map();
@@ -280,20 +280,22 @@ function finaleRankingCard(f) {
     byP.get(c.playerId).days[c.date] = c;
   }
   if (!byP.size) return '';
-  const rows = [...byP.values()].map(r => {
-    const cs = f.dates.map(d => r.days[d]).filter(Boolean);
-    return { ...r, total: cs.reduce((t, c) => t + c.net, 0), best: Math.max(...cs.map(c => c.net)), n: cs.length };
-  }).sort((a, b) => b.total - a.total || b.best - a.best || a.name.localeCompare(b.name));
-  let rk = 0;
-  rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].total === r.total && rows[i - 1].best === r.best ? rows[i - 1].rank : i + 1; rk++; });
-  const cell = (r, d) => { const c = r.days[d]; return c ? `${c.net}${c.status !== 'validee' ? '*' : ''}` : '–'; };
   const lab = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
-  const twoDays = rows.some(r => r.n === 2);
-  return `<div class="card"><h2>🏆 Classement de la finale</h2>
-    <table class="sc"><thead><tr><th>#</th><th style="text-align:left">Joueur</th>${f.dates.map(d => `<th>${esc(lab(d))}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  const table = (title, key) => {
+    const rows = [...byP.values()].map(r => {
+      const cs = f.dates.map(d => r.days[d]).filter(Boolean);
+      return { ...r, total: cs.reduce((t, c) => t + c[key], 0), best: Math.max(...cs.map(c => c[key])), n: cs.length };
+    }).sort((a, b) => b.total - a.total || b.best - a.best || a.name.localeCompare(b.name));
+    rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].total === r.total && rows[i - 1].best === r.best ? rows[i - 1].rank : i + 1; });
+    const cell = (r, d) => { const c = r.days[d]; return c ? `${c[key]}${c.status !== 'validee' ? '*' : ''}` : '–'; };
+    return `<h3>${title}</h3><table class="sc"><thead><tr><th>#</th><th style="text-align:left">Joueur</th>${f.dates.map(d => `<th>${esc(lab(d))}</th>`).join('')}<th>Total</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${r.rank}</td><td style="text-align:left"><b>${esc(r.name)}</b></td>${f.dates.map(d => `<td>${cell(r, d)}</td>`).join('')}<td><b>${r.total}</b></td></tr>`).join('')}
-    </tbody></table>
-    <p class="small">Points net des deux journées additionnés${twoDays ? '' : ' (une seule journée jouée pour l\'instant)'}. * = carte pas encore validée. Le classement annuel, lui, ne compte qu'une carte doublée.</p></div>`;
+    </tbody></table>`;
+  };
+  const twoDays = [...byP.values()].some(r => Object.keys(r.days).length === 2);
+  return `<div class="card"><h2>🏆 Classement de la finale</h2>
+    ${table('Net', 'net')}${table('Brut', 'gross')}
+    <p class="small">Points des deux journées additionnés${twoDays ? '' : ' (une seule journée jouée pour l\'instant)'}. Brut = points sans les coups reçus. * = carte pas encore validée. Le classement annuel, lui, ne compte qu'une carte doublée.</p></div>`;
 }
 
 function finaleAdminCard() {
