@@ -1,5 +1,5 @@
 // Données de l'année : classement annuel, fiches joueur, nearest annuel, suivi des invités. Pur, testable avec Node.
-import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261202h';
+import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261202i';
 
 /**
  * data : { rounds[], participations[], cards[], hole_scores[], holes[], tees[], nearest[], settings[] }
@@ -29,7 +29,7 @@ export function buildYear(data, players, year) {
     const t = cardTotals({ holes: course.map(h => ({ par: h.par, si: h.si })), scores: scoresBy.get(c.id) || [], playingHandicap: pa.playing_handicap });
     cards.push({
       id: c.id, playerId: pa.player_id, roundId: r.id, courseId: r.course_id, date: r.played_on, status: c.status, mode: c.mode,
-      excludedFromNet: !!c.excluded_from_net, replaced: !!c.replaced, net: t.net, gross: t.gross, strokes: t.strokesTotal, played: t.played,
+      excludedFromNet: !!c.excluded_from_net, replaced: !!c.replaced, net: t.net, gross: t.gross, strokes: t.strokesTotal, played: t.played, perHole: t.perHole,
       hj: pa.playing_handicap, index: pa.handicap_index, double: false, doubleChoice: !!c.double_pts,
       finale: finaleDates.includes(String(r.played_on).slice(0, 10)),
     });

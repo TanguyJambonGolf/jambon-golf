@@ -167,3 +167,10 @@ nav button { font-size:14px; }
 .nameb { background:none; padding:0; box-shadow:none; font-weight:700; text-align:left; color:inherit; text-decoration:underline dotted; text-underline-offset:3px; }
 
 .btnrow { display:flex; gap:14px; flex-wrap:wrap; }
+
+.row.tap { cursor:pointer; } .more { color:var(--pink); margin-left:6px; }
+.sc { width:100%; border-collapse:collapse; text-align:center; font-size:14px; }
+.sc th { font-size:11px; color:var(--muted, #888); font-weight:600; padding:4px 2px; }
+.sc td { padding:6px 2px; border-bottom:1px solid var(--line); }
+.sc .sub td { font-weight:700; background:var(--surface2); }
+.sc .sc-s { font-weight:700; } .sc .birdie { color:#1a7f37; } .sc .eagle { color:#0a5; text-decoration:underline; } .sc .bogey { color:#b45309; }

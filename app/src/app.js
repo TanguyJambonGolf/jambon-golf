@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202h';
-import { createDemoApi } from './demo.js?v=20261202h';
+import { createApi } from './api.js?v=20261202i';
+import { createDemoApi } from './demo.js?v=20261202i';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202h';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202i';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -176,10 +176,10 @@ setInterval(() => {
 
 // ------------------------------------------------------------------ affichage
 function render() {
-  document.body.classList.toggle('noz', ['hole', 'recap'].includes(S.screen));
+  document.body?.classList.toggle('noz', ['hole', 'recap'].includes(S.screen));
   const y = window.scrollY;
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
-    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit }[S.screen];
+    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit, card: screenCard }[S.screen];
   const showNav = !['loading', 'nocode', 'offline', 'who', 'hole', 'recap'].includes(S.screen);
   $app.innerHTML = header() + `<main class="${showNav ? 'withnav' : ''}">${fn()}</main>` + (showNav ? nav() : '') + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '') + photoViewer();
   window.scrollTo(0, y);
@@ -194,7 +194,7 @@ function header() {
 }
 
 function nav() {
-  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
+  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet', 'card'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
   const b = (id, label, act) => `<button class="${tab === id ? 'sel' : ''}" data-act="${act}">${label}</button>`;
   return `<nav>${b('rounds', 'Journées', 'home')}${b('ranking', 'Classement', 'ranking')}${b('gazette', 'Gazette', 'gaz-list')}${b('admin', 'Admin', 'admin')}</nav>`;
 }
@@ -534,7 +534,8 @@ function screenSheet() {
     const act = adm && !c.imported && c.status === 'validee' && !p.is_guest && !(c.mode === 'gross' && !c.replaced) && !c.replaced ? `<button class="link" data-act="setgross" data-card="${esc(c.id)}">Définir comme carte gross</button>` : '';
     const gwS = grossWindow(S.rounds.find(x => x.id === c.roundId));
     const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && !c.finale && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
-    return `<div class="row col"><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}</div>${act}${mine}</div>`;
+    const det = !c.imported && c.perHole && c.played > 0;
+    return `<div class="row col${det ? ' tap' : ''}"${det ? ` data-act="card-open" data-card="${esc(c.id)}"` : ''}><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}${det ? '<small class="more">Voir la carte ›</small>' : ''}</div>${act}${mine}</div>`;
   }).join('');
   const fp = S.profiles[p.id];
   return `${S.sheetFrom === 'round' && S.view ? '<button class="link" data-act="back-round">‹ Journée</button>' : '<button class="link" data-act="ranking">‹ Classement</button>'}
@@ -546,6 +547,28 @@ function screenSheet() {
     ${sh.pending ? `<p class="small">${sh.pending} carte(s) pas encore validée(s)</p>` : ''}`}</div>
     ${(() => { const b = finaleBlock(p.id, adm); return b ? `<div class="card"><h3>🏆 Finale</h3>${b}</div>` : ''; })()}
     <div class="card"><h3>Cartes ${S.year}</h3>${list || '<p>Aucune carte.</p>'}</div>`;
+}
+
+// Détail d'une carte : trou par trou
+function screenCard() {
+  const Y = S.yearData, c = Y?.cards.find(x => x.id === S.cardId), p = c && S.players.find(x => x.id === c.playerId);
+  const back = '<button class="link" data-act="card-back">‹ Retour</button>';
+  if (!c || !p || !c.perHole) return `${back}<p class="center">Carte indisponible.</p>`;
+  const r = S.rounds.find(x => x.id === c.roundId);
+  const sc = h => h.pickup ? '✕' : h.strokes == null ? '–' : h.strokes;
+  const cls = h => h.pickup || h.strokes == null ? '' : h.strokes <= h.par - 2 ? 'eagle' : h.strokes === h.par - 1 ? 'birdie' : h.strokes > h.par ? 'bogey' : '';
+  const row = h => `<tr><td>${h.hole}</td><td>${h.par}</td><td>${h.si}</td><td>${h.received ? '+' + h.received : h.received < 0 ? h.received : ''}</td><td class="sc-s ${cls(h)}">${sc(h)}</td><td><b>${h.done ? h.net : ''}</b></td><td>${h.done ? h.gross : ''}</td></tr>`;
+  const sub = (label, hs) => `<tr class="sub"><td colspan="2">${label}</td><td></td><td></td><td>${hs.reduce((t, h) => t + (!h.pickup && h.strokes != null ? h.strokes : 0), 0)}</td><td>${hs.reduce((t, h) => t + h.net, 0)}</td><td>${hs.reduce((t, h) => t + h.gross, 0)}</td></tr>`;
+  const a = c.perHole.slice(0, 9), b = c.perHole.slice(9);
+  return `${back}
+    <div class="card"><h2>${esc(p.display_name)}</h2>
+    <p class="small">${esc(fmtDate(c.date))}${r?.courses?.name ? ' · ' + esc(r.courses.name) : ''} · HJ ${c.hj ?? '–'}</p>
+    <p><b>${c.net} pts net</b> · ${c.gross} pts brut · ${c.strokes} coups</p>
+    ${c.status !== 'validee' ? `<p class="note">${STATUS[c.status]}${c.played < 18 ? ` · ${c.played} trous joués` : ''}</p>` : ''}</div>
+    <div class="card"><table class="sc"><thead><tr><th>Trou</th><th>Par</th><th>Idx</th><th>Reçus</th><th>Score</th><th>Net</th><th>Brut</th></tr></thead><tbody>
+      ${a.map(row).join('')}${sub('Aller', a)}${b.map(row).join('')}${sub('Retour', b)}
+      <tr class="sub tot"><td colspan="2">Total</td><td></td><td></td><td>${c.strokes}</td><td>${c.net}</td><td>${c.gross}</td></tr></tbody></table>
+      <p class="small">✕ = ramassé (0 point). Reçus = coups rendus par ton handicap de jeu sur ce trou.</p></div>`;
 }
 
 // ------------------------------------------------------------------ partage en images
@@ -1066,6 +1089,8 @@ const actions = {
   year: el => { const y = S.year + +el.dataset.d; if (y >= FIRST_YEAR) openRanking(y); },
   sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : 'ranking'; if (!S.rounds.length) S.rounds = visibleRounds(await api.rounds().catch(() => [])); go('sheet'); loadProfile(S.sheetId); },
   'back-round': () => go('round'),
+  'card-open': el => { S.cardId = el.dataset.card; go('card'); },
+  'card-back': () => go('sheet'),
   'profiles-toggle': () => {
     const on = !S.profilePublic;
     if (!window.confirm(on ? 'Rendre les fiches joueurs visibles par TOUS les joueurs ?' : 'Cacher de nouveau les fiches aux joueurs (tu les gardes de ton côté) ?')) return;
