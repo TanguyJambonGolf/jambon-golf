@@ -1,10 +1,10 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202i';
-import { createDemoApi } from './demo.js?v=20261202i';
+import { createApi } from './api.js?v=20261202j';
+import { createDemoApi } from './demo.js?v=20261202j';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202i';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261202j';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
 import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
@@ -541,7 +541,7 @@ function screenSheet() {
   return `${S.sheetFrom === 'round' && S.view ? '<button class="link" data-act="back-round">‹ Journée</button>' : '<button class="link" data-act="ranking">‹ Classement</button>'}
     ${fp ? ficheHtml(fp, p.display_name, fp.photo) : ''}
     <div class="card">${fp ? '' : `<h2>${esc(p.display_name)}</h2>`}${p.is_guest ? '<p class="note">Invité : pas de classement annuel.</p>' : `<p><b>${sh.row ? sh.row.total : 0} pts</b> · rang ${sh.row ? sh.row.rank : '-'}</p>
-    <p class="small">Moyenne net : ${sh.average ?? '–'} · meilleure carte : ${sh.best ?? '–'}</p>
+    <p class="small">Parties jouées : <b>${sh.cards.filter(c => c.status === 'validee').length}</b> · Moyenne net : ${sh.average ?? '–'} · meilleure carte : ${sh.best ?? '–'}</p>
     ${(() => { const f = playerForm(Y, p.id); return f ? `<p class="goal">${f.icon} Forme : <b>${f.label}</b> <small>(${f.recent} pts de moyenne sur les 3 dernières cartes, contre ${f.before} avant)</small></p>` : ''; })()}
     <p class="goal">🎯 Score à battre : <b>${sh.lowestCounted ?? '–'}</b> <small>${sh.lowestCounted != null ? `(plus bas des ${sh.topN} cartes retenues)` : `(moins de ${sh.topN} cartes : tout score compte)`}</small></p>
     ${sh.pending ? `<p class="small">${sh.pending} carte(s) pas encore validée(s)</p>` : ''}`}</div>
