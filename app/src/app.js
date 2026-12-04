@@ -1,14 +1,13 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261204a';
-import { createDemoApi } from './demo.js?v=20261204a';
+import { createApi } from './api.js?v=20261204b';
+import { createDemoApi } from './demo.js?v=20261204b';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261204a';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261204b';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261204a';
-import { voiceSupported, startVoice, fmtSeconds, MAX_VOICE_SECONDS } from './voice.js?v=20261204a';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261204b';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -27,7 +26,7 @@ const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Val
 const S = {
   screen: 'loading', code: ls.getItem('golf.code') || '', actor: ls.getItem('golf.actor') || '',
   players: [], rounds: [], roundId: null, data: null, view: null, groupIdx: 0, hole: 1, online: true, toast: '', error: '',
-  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], profileIds: new Set(), profiles: {}, profilePublic: false, sheetFrom: 'ranking', photos: [], photoView: null, photoList: [], comments: [], draft: '', voice: null, rec: null, gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
+  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], profileIds: new Set(), profiles: {}, profilePublic: false, sheetFrom: 'ranking', photos: [], photoView: null, photoList: [], comments: [], draft: '', gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
@@ -403,19 +402,14 @@ function commentItem(c) {
   const who = S.players.find(x => x.id === c.player_id)?.display_name || '';
   const can = isAdmin() || c.player_id === S.actor;
   return `<div class="cmt"><div class="rowtop"><span><b>${esc(who)}</b> <small>${esc(photoStamp(c.taken_at))}</small></span>${can ? `<button class="link" data-act="cmt-del" data-id="${esc(c.id)}">Supprimer</button>` : ''}</div>
-    ${c.body ? `<p>${esc(c.body)}</p>` : ''}${c.audio_path ? `<audio controls preload="none" src="${esc(api.voiceUrl(c.audio_path))}"></audio>${c.audio_seconds ? `<small> ${esc(fmtSeconds(c.audio_seconds))}</small>` : ''}` : ''}</div>`;
+    ${c.body ? `<p>${esc(c.body)}</p>` : ''}</div>`;
 }
 
 function commentCard() {
-  const rec = S.rec, v = S.voice;
-  const micOk = voiceSupported();
   return `<div class="card"><h3>💬 Commentaires du groupe</h3>
-    <p class="small">Raconte ta partie : un coup, une anecdote, une chambrage. Écrit ou vocal, les meilleurs passages peuvent finir dans la Gazette.</p>
+    <p class="small">Raconte ta partie : un coup, une anecdote, un chambrage. Les meilleurs passages peuvent finir dans la Gazette. Tu peux dicter avec le micro du clavier.</p>
     <textarea id="cmt-text" rows="3" placeholder="Écris ton commentaire…">${esc(S.draft)}</textarea>
-    ${rec ? `<div class="recbar"><span class="recdot"></span> Enregistrement… <b id="rec-t">0:00</b> <button class="primary" data-act="cmt-stop">Arrêter</button></div>`
-      : v ? `<div class="recbar"><audio controls src="${esc(v.url)}"></audio><small> ${esc(fmtSeconds(v.seconds))}</small><button class="link" data-act="cmt-drop">Refaire</button></div>`
-      : micOk ? '<button class="secondary" data-act="cmt-rec">🎤 Enregistrer un message vocal</button>' : '<p class="small">Message vocal indisponible sur cet appareil : utilise le micro du clavier pour dicter.</p>'}
-    <button class="primary" data-act="cmt-send" ${S.commentBusy || rec ? 'disabled' : ''}>${S.commentBusy ? 'Envoi en cours…' : 'Publier'}</button>
+    <button class="primary" data-act="cmt-send" ${S.commentBusy ? 'disabled' : ''}>${S.commentBusy ? 'Envoi en cours…' : 'Publier'}</button>
     ${S.comments.slice(0, 15).map(commentItem).join('') || '<p class="small">Pas encore de commentaire.</p>'}</div>`;
 }
 
@@ -1056,35 +1050,12 @@ const actions = {
   },
   'photo-prev': () => photoStep(-1),
   'photo-next': () => photoStep(1),
-  'cmt-rec': async () => {
-    try {
-      const h = await startVoice(); const t0 = Date.now();
-      S.rec = { h, timer: setInterval(() => {
-        const n = Math.round((Date.now() - t0) / 1000), el = document.getElementById('rec-t'); if (el) el.textContent = fmtSeconds(n);
-        if (n >= MAX_VOICE_SECONDS) actions['cmt-stop']();
-      }, 500) };
-      render();
-    } catch { toast('Micro non autorisé : active-le dans les réglages du téléphone.'); }
-  },
-  'cmt-stop': async () => {
-    const r = S.rec; if (!r) return; clearInterval(r.timer); S.rec = null;
-    const out = await r.h.stop();
-    if (out && out.blob.size) {
-      S.voice = { ...out, url: URL.createObjectURL(out.blob) };
-      if (out.transcript && !S.draft.trim()) S.draft = out.transcript;
-    } else toast('Rien enregistré.');
-    render();
-  },
-  'cmt-drop': () => { if (S.voice) URL.revokeObjectURL(S.voice.url); S.voice = null; render(); },
   'cmt-send': async () => {
-    const text = S.draft.trim(), v = S.voice;
-    if (!text && !v) return toast('Écris ou enregistre quelque chose avant de publier.');
+    const text = S.draft.trim();
+    if (!text) return toast('Écris quelque chose avant de publier.');
     S.commentBusy = true; render();
-    try {
-      if (v) await api.uploadVoice(v.blob, v.seconds, text, S.code, S.actor, null); else await api.addComment(text, S.code, S.actor, null);
-      if (v) URL.revokeObjectURL(v.url);
-      S.draft = ''; S.voice = null; await loadComments(); toast('Commentaire publié, merci !');
-    } catch (e) { toast(e.network ? 'Pas de réseau : le commentaire n\'est pas parti.' : e.message); }
+    try { await api.addComment(text, S.code, S.actor, null); S.draft = ''; await loadComments(); toast('Commentaire publié, merci !'); }
+    catch (e) { toast(e.network ? 'Pas de réseau : le commentaire n\'est pas parti.' : e.message); }
     finally { S.commentBusy = false; render(); }
   },
   'cmt-del': async el => {
