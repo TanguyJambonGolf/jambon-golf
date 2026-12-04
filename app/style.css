@@ -174,3 +174,11 @@ nav button { font-size:14px; }
 .sc td { padding:6px 2px; border-bottom:1px solid var(--line); }
 .sc .sub td { font-weight:700; background:var(--surface2); }
 .sc .sc-s { font-weight:700; } .sc .birdie { color:#1a7f37; } .sc .eagle { color:#0a5; text-decoration:underline; } .sc .bogey { color:#b45309; }
+
+.pnav { position:absolute; top:45%; width:48px; height:64px; border:0; border-radius:12px; background:rgba(255,255,255,.18); color:#fff; font-size:40px; line-height:1; cursor:pointer; }
+.pnav.prev { left:6px; } .pnav.next { right:6px; }
+.pre-load { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
+.cmt { padding:10px 0; border-top:1px solid var(--line); } .cmt p { margin:6px 0; white-space:pre-wrap; } .cmt audio { width:100%; margin-top:4px; }
+#cmt-text { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; background:var(--surface); color:var(--t); }
+.recbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; } .recbar audio { flex:1; min-width:160px; }
+.recdot { width:12px; height:12px; border-radius:50%; background:#d00; animation:blink 1s infinite; } @keyframes blink { 50% { opacity:.25; } }

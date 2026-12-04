@@ -1,13 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261202l';
-import { createDemoApi } from './demo.js?v=20261202l';
+import { createApi } from './api.js?v=20261204a';
+import { createDemoApi } from './demo.js?v=20261204a';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261202l';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261204a';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { compressPhoto, photosOfDay, photoStamp } from './photos.js?v=20261130w';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261204a';
+import { voiceSupported, startVoice, fmtSeconds, MAX_VOICE_SECONDS } from './voice.js?v=20261204a';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -26,7 +27,7 @@ const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Val
 const S = {
   screen: 'loading', code: ls.getItem('golf.code') || '', actor: ls.getItem('golf.actor') || '',
   players: [], rounds: [], roundId: null, data: null, view: null, groupIdx: 0, hole: 1, online: true, toast: '', error: '',
-  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], profileIds: new Set(), profiles: {}, profilePublic: false, sheetFrom: 'ranking', photos: [], photoView: null, gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
+  push: { state: 'unknown' }, contacts: {}, polls: [], poll: null, gazettes: [], profileIds: new Set(), profiles: {}, profilePublic: false, sheetFrom: 'ranking', photos: [], photoView: null, photoList: [], comments: [], draft: '', voice: null, rec: null, gaz: null, weather: null, weatherWin: null, pollAnswers: [], year: seasonNow(), yearData: null, sheetId: null, courses: [], tees: [], draw: null, guestsOpen: false, newCode: '',
 };
 let api, queue;
 const isAdmin = () => !!api && api.isAdmin();
@@ -74,6 +75,7 @@ async function loadProfile(id) {
   try { S.profiles[id] = await api.profile(id); render(); } catch { /* fiche indisponible */ }
 }
 async function loadPhotos() { try { S.photos = await api.photos(); } catch { /* les photos ne sont pas essentielles */ } }
+async function loadComments() { try { S.comments = await api.comments(); } catch { /* les commentaires ne sont pas essentiels */ } }
 async function loadGazettes() { try { S.gazettes = await api.gazettes(); } catch { /* la Gazette n'est pas essentielle */ } }
 
 async function openHome() {
@@ -83,6 +85,7 @@ async function openHome() {
   await loadPoll();
   await loadGazettes();
   await loadPhotos();
+  await loadComments();
   await loadProfiles();
   await refreshPush();
   go('home');
@@ -226,7 +229,7 @@ function screenHome() {
   const list = [...upcoming, ...past].map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
   return `${pollCard()}${finaleCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
-    ${weatherCard()}${photoHome()}${pushCard()}
+    ${weatherCard()}${photoHome()}${commentCard()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
 
@@ -350,11 +353,11 @@ function weatherCard() {
 }
 
 // ------------------------------------------------------------------ Photos du 19e trou
-const photoGrid = list => list.length ? `<div class="pgrid">${list.map(p => `<img loading="lazy" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : '';
+const photoGrid = (list, all = false) => list.length ? `<div class="pgrid"${all ? ' data-ctx="all"' : ''}>${list.map(p => `<img loading="lazy" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : '';
 
 function photoCard(roundId, title, list) {
-  return `<div class="card"><h3>${title}</h3>${photoGrid(list) || '<p class="small">Pas encore de photo. Poste la première !</p>'}
-    <label class="secondary filebtn">${S.photoBusy ? 'Envoi en cours…' : 'Ajouter une photo'}<input type="file" accept="image/*" class="file-in" data-act="photo-add" data-round="${esc(roundId || '')}" ${S.photoBusy ? 'disabled' : ''}></label>
+  return `<div class="card"><h3>${title}</h3>${photoGrid(list, true) || '<p class="small">Pas encore de photo. Poste la première !</p>'}
+    <label class="secondary filebtn">${S.photoBusy ? 'Envoi en cours… ' + (typeof S.photoBusy === 'string' ? S.photoBusy : '') : 'Ajouter des photos'}<input type="file" accept="image/*" multiple class="file-in" data-act="photo-add" data-round="${esc(roundId || '')}" ${S.photoBusy ? 'disabled' : ''}></label>
     <p class="small">Les photos restent dans l'appli. Celles du jour de jeu peuvent finir dans la Gazette.</p></div>`;
 }
 
@@ -366,9 +369,54 @@ function photoViewer() {
   if (!p) return '';
   const who = S.players.find(x => x.id === p.player_id)?.display_name || '';
   const can = isAdmin() || p.player_id === S.actor;
+  const list = S.photoList.length ? S.photoList : S.photos.map(x => x.id), i = Math.max(0, list.indexOf(p.id)), many = list.length > 1;
+  const url = id => { const q = S.photos.find(x => x.id === id); return q ? api.photoUrl(q.path) : ''; };
+  const near = [list[(i + 1) % list.length], list[(i - 1 + list.length) % list.length]].map(url).filter(Boolean);
   return `<div class="pview" data-act="photo-close"><img src="${esc(api.photoUrl(p.path))}" alt="">
-    <div class="pcap"><b>${esc(who)}</b> · ${esc(photoStamp(p.taken_at))}${p.caption ? '<br>' + esc(p.caption) : ''}
-    <div class="pbtns">${isAdmin() ? `<button data-act="photo-gaz" data-id="${esc(p.id)}">${p.in_gazette === false ? 'Remettre dans la Gazette' : 'Retirer de la Gazette'}</button>` : ''}${can ? `<button data-act="photo-del" data-id="${esc(p.id)}">Supprimer</button>` : ''}<button data-act="photo-close">Fermer</button></div></div></div>`;
+    ${many ? '<button class="pnav prev" data-act="photo-prev" aria-label="Photo précédente">‹</button><button class="pnav next" data-act="photo-next" aria-label="Photo suivante">›</button>' : ''}
+    <div class="pcap">${many ? `<small>${i + 1} / ${list.length}</small><br>` : ''}<b>${esc(who)}</b> · ${esc(photoStamp(p.taken_at))}${p.caption ? '<br>' + esc(p.caption) : ''}
+    <div class="pbtns">${isAdmin() ? `<button data-act="photo-gaz" data-id="${esc(p.id)}">${p.in_gazette === false ? 'Remettre dans la Gazette' : 'Retirer de la Gazette'}</button>` : ''}${can ? `<button data-act="photo-del" data-id="${esc(p.id)}">Supprimer</button>` : ''}<button data-act="photo-close">Fermer</button></div></div>
+    <div class="pre-load">${near.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div></div>`;
+}
+
+// Photo suivante (+1) ou précédente (-1) dans la liste où on a ouvert la photo
+function photoStep(d) {
+  if (!S.photoView) return;
+  const list = S.photoList.length ? S.photoList : S.photos.map(x => x.id);
+  if (list.length < 2) return;
+  const i = list.indexOf(S.photoView);
+  S.photoView = list[(i + d + list.length) % list.length]; render();
+}
+document.addEventListener('keydown', e => { if (!S.photoView) return; if (e.key === 'ArrowRight') photoStep(1); else if (e.key === 'ArrowLeft') photoStep(-1); else if (e.key === 'Escape') { S.photoView = null; render(); } });
+let swipe0 = null;
+document.addEventListener('touchstart', e => { swipe0 = S.photoView && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipe0 || !S.photoView) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe0.x, dy = t.clientY - swipe0.y; swipe0 = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); photoStep(dx < 0 ? 1 : -1); }
+}, { passive: false });
+
+// ------------------------------------------------------------------ Commentaires (écrits ou vocaux)
+const commentsOfDay = (list, day) => !day ? [] : (list || []).filter(c => photoDay(c.taken_at) === String(day).slice(0, 10)).sort((a, b) => (a.taken_at < b.taken_at ? -1 : 1));
+
+function commentItem(c) {
+  const who = S.players.find(x => x.id === c.player_id)?.display_name || '';
+  const can = isAdmin() || c.player_id === S.actor;
+  return `<div class="cmt"><div class="rowtop"><span><b>${esc(who)}</b> <small>${esc(photoStamp(c.taken_at))}</small></span>${can ? `<button class="link" data-act="cmt-del" data-id="${esc(c.id)}">Supprimer</button>` : ''}</div>
+    ${c.body ? `<p>${esc(c.body)}</p>` : ''}${c.audio_path ? `<audio controls preload="none" src="${esc(api.voiceUrl(c.audio_path))}"></audio>${c.audio_seconds ? `<small> ${esc(fmtSeconds(c.audio_seconds))}</small>` : ''}` : ''}</div>`;
+}
+
+function commentCard() {
+  const rec = S.rec, v = S.voice;
+  const micOk = voiceSupported();
+  return `<div class="card"><h3>💬 Commentaires du groupe</h3>
+    <p class="small">Raconte ta partie : un coup, une anecdote, une chambrage. Écrit ou vocal, les meilleurs passages peuvent finir dans la Gazette.</p>
+    <textarea id="cmt-text" rows="3" placeholder="Écris ton commentaire…">${esc(S.draft)}</textarea>
+    ${rec ? `<div class="recbar"><span class="recdot"></span> Enregistrement… <b id="rec-t">0:00</b> <button class="primary" data-act="cmt-stop">Arrêter</button></div>`
+      : v ? `<div class="recbar"><audio controls src="${esc(v.url)}"></audio><small> ${esc(fmtSeconds(v.seconds))}</small><button class="link" data-act="cmt-drop">Refaire</button></div>`
+      : micOk ? '<button class="secondary" data-act="cmt-rec">🎤 Enregistrer un message vocal</button>' : '<p class="small">Message vocal indisponible sur cet appareil : utilise le micro du clavier pour dicter.</p>'}
+    <button class="primary" data-act="cmt-send" ${S.commentBusy || rec ? 'disabled' : ''}>${S.commentBusy ? 'Envoi en cours…' : 'Publier'}</button>
+    ${S.comments.slice(0, 15).map(commentItem).join('') || '<p class="small">Pas encore de commentaire.</p>'}</div>`;
 }
 
 // ------------------------------------------------------------------ La Gazette
@@ -400,6 +448,7 @@ function screenGazEdit() {
     ${d.unvalidated ? `<p class="err">⚠ ${d.unvalidated} carte(s) pas encore validée(s) : elles ne comptent pas encore au classement général. Valide-les, puis « Régénérer le texte ».</p>` : ''}
     <div class="card"><p class="small">Texte écrit automatiquement à partir des résultats. Tu peux le modifier librement avant de publier. ${pub ? '<b>Cette Gazette est publiée.</b>' : 'Elle n\'est visible que par toi tant qu\'elle n\'est pas publiée.'}</p>
       ${(() => { const l = photosOfDay(S.photos, G.date); return l.length ? `<p class="small">Photos du jour de jeu (${l.length}). Touche une photo pour la retirer de la Gazette ou la remettre. Les photos grisées ne sont pas dans la Gazette.</p><div class="pgrid">${l.map(p => `<img loading="lazy" class="${p.in_gazette === false ? 'off' : ''}" src="${esc(api.photoUrl(p.path))}" alt="" data-act="photo-view" data-id="${esc(p.id)}">`).join('')}</div>` : ''; })()}
+      ${(() => { const l = commentsOfDay(S.comments, G.date); return l.length ? `<p class="small">Commentaires du groupe ce jour-là (${l.length}) :</p>${l.map(commentItem).join('')}` : ''; })()}
       <label class="fld">Titre<input type="text" id="gaz-title" data-act="gaz-field" value="${esc(G.title)}"></label>
       <label class="fld">Texte<textarea id="gaz-body" data-act="gaz-field" rows="14">${esc(G.body)}</textarea></label>
       ${pub ? `<button class="primary" data-act="gaz-save">Enregistrer les modifications</button><button class="secondary" data-act="gaz-renotify">Renvoyer la notification à tous</button><button class="secondary" data-act="gaz-unpublish">Retirer (repasser en brouillon)</button>`
@@ -1000,7 +1049,49 @@ const setScore = (m, sc) => addOp({ type: 'score', card: m.cardId, hole: S.hole,
 const reloadRound = async () => { await refresh(); };
 
 const actions = {
-  'photo-view': el => { S.photoView = el.dataset.id; render(); },
+  'photo-view': el => {
+    const g = el.closest?.('.pgrid');
+    S.photoList = g && g.dataset.ctx !== 'all' ? [...g.querySelectorAll('[data-id]')].map(x => x.dataset.id) : S.photos.map(x => x.id);
+    S.photoView = el.dataset.id; render();
+  },
+  'photo-prev': () => photoStep(-1),
+  'photo-next': () => photoStep(1),
+  'cmt-rec': async () => {
+    try {
+      const h = await startVoice(); const t0 = Date.now();
+      S.rec = { h, timer: setInterval(() => {
+        const n = Math.round((Date.now() - t0) / 1000), el = document.getElementById('rec-t'); if (el) el.textContent = fmtSeconds(n);
+        if (n >= MAX_VOICE_SECONDS) actions['cmt-stop']();
+      }, 500) };
+      render();
+    } catch { toast('Micro non autorisé : active-le dans les réglages du téléphone.'); }
+  },
+  'cmt-stop': async () => {
+    const r = S.rec; if (!r) return; clearInterval(r.timer); S.rec = null;
+    const out = await r.h.stop();
+    if (out && out.blob.size) {
+      S.voice = { ...out, url: URL.createObjectURL(out.blob) };
+      if (out.transcript && !S.draft.trim()) S.draft = out.transcript;
+    } else toast('Rien enregistré.');
+    render();
+  },
+  'cmt-drop': () => { if (S.voice) URL.revokeObjectURL(S.voice.url); S.voice = null; render(); },
+  'cmt-send': async () => {
+    const text = S.draft.trim(), v = S.voice;
+    if (!text && !v) return toast('Écris ou enregistre quelque chose avant de publier.');
+    S.commentBusy = true; render();
+    try {
+      if (v) await api.uploadVoice(v.blob, v.seconds, text, S.code, S.actor, null); else await api.addComment(text, S.code, S.actor, null);
+      if (v) URL.revokeObjectURL(v.url);
+      S.draft = ''; S.voice = null; await loadComments(); toast('Commentaire publié, merci !');
+    } catch (e) { toast(e.network ? 'Pas de réseau : le commentaire n\'est pas parti.' : e.message); }
+    finally { S.commentBusy = false; render(); }
+  },
+  'cmt-del': async el => {
+    if (!window.confirm('Supprimer ce commentaire ?')) return;
+    try { await api.deleteComment(el.dataset.id, S.code, S.actor); await loadComments(); render(); toast('Commentaire supprimé'); }
+    catch (e) { toast(e.message); }
+  },
   'photo-close': () => { S.photoView = null; render(); },
   'photo-gaz': el => { const p = S.photos.find(x => x.id === el.dataset.id); if (p) adminDo(() => api.setPhotoGazette(p.id, p.in_gazette === false), async () => { await loadPhotos(); toast(p.in_gazette === false ? 'Photo dans la Gazette' : 'Photo retirée de la Gazette'); }); },
   'photo-del': async el => {
@@ -1166,11 +1257,16 @@ const actions = {
 // champs (select / input / case) : déclenchés au changement
 const changes = {
   'photo-add': async el => {
-    const f = el.files?.[0]; if (!f) return;
-    S.photoBusy = true; render();
-    try { await api.uploadPhoto(await compressPhoto(f), S.code, S.actor, el.dataset.round); await loadPhotos(); toast('Photo ajoutée, merci !'); }
-    catch (e) { toast(e.network ? 'Pas de réseau : la photo n\'est pas partie.' : e.message); }
-    finally { S.photoBusy = false; render(); }
+    const files = [...(el.files || [])]; if (!files.length) return;
+    const round = el.dataset.round; let ok = 0, fail = 0;
+    S.photoBusy = `1/${files.length}`; render();
+    for (const [i, f] of files.entries()) {
+      S.photoBusy = `${i + 1}/${files.length}`; render();
+      try { await api.uploadPhoto(await compressPhoto(f), S.code, S.actor, round); ok++; } catch (e) { fail++; if (e.network && fail === 1) toast('Pas de réseau : certaines photos ne sont pas parties.'); }
+    }
+    try { el.value = ''; } catch { /* rien */ }
+    await loadPhotos(); S.photoBusy = false; render();
+    toast(fail ? `${ok} photo(s) ajoutée(s), ${fail} en échec.` : ok > 1 ? `${ok} photos ajoutées, merci !` : 'Photo ajoutée, merci !');
   },
   'gaz-field': () => syncGaz(),
   'contact-set': el => adminDo(async () => {
@@ -1217,6 +1313,7 @@ $app.addEventListener('click', e => {
   if (!el || el.matches('select,input,textarea') || el.disabled) return;
   if (actions[el.dataset.act]) actions[el.dataset.act](el);
 });
+$app.addEventListener('input', e => { if (e.target && e.target.id === 'cmt-text') S.draft = e.target.value; });
 $app.addEventListener('change', e => {
   const el = e.target.closest('[data-act]');
   if (el && el.matches('select,input,textarea') && changes[el.dataset.act]) changes[el.dataset.act](el);

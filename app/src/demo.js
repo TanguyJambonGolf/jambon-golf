@@ -216,6 +216,11 @@ export async function createDemoApi(storage) {
     async uploadPhoto() { throw fail('Les photos ne sont pas disponibles en mode démo.'); },
     async deletePhoto() { throw fail('Les photos ne sont pas disponibles en mode démo.'); },
     async setPhotoGazette() { throw fail('Les photos ne sont pas disponibles en mode démo.'); },
+    async comments() { return []; },
+    voiceUrl: p => p,
+    async addComment() { throw fail('Les commentaires ne sont pas disponibles en mode démo.'); },
+    async uploadVoice() { throw fail('Les commentaires ne sont pas disponibles en mode démo.'); },
+    async deleteComment() { throw fail('Les commentaires ne sont pas disponibles en mode démo.'); },
     async gazettes() {
       const list = (st.gazette || []).filter(g => st.admin || g.status === 'publiee');
       return clone(list).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(g => { const r = st.rounds.find(x => x.id === g.round_id); return { ...g, rounds: r ? { played_on: r.played_on, courses: { name: courseOf(r.course_id).name } } : null }; });

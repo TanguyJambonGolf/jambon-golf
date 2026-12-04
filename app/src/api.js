@@ -212,6 +212,29 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
       if (!r.ok) throw Object.assign(new Error(j.error || 'Suppression impossible'), { business: true });
     },
     setPhotoGazette: (id, inGazette) => patch('photos', `id=eq.${id}`, { in_gazette: inGazette }),
+    // Commentaires du groupe (texte et/ou message vocal) : même principe que les photos
+    comments: () => get('comments?select=*&order=taken_at.desc&limit=300'),
+    voiceUrl: path => `${supabaseUrl}/storage/v1/object/public/voices/${path}`,
+    async addComment(text, code, actor, roundId) {
+      const r = await raw(`${supabaseUrl}/functions/v1/comment`, { method: 'POST', headers: hdr(), body: JSON.stringify({ action: 'add', text, code, actor, round_id: roundId || null }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Envoi impossible'), r.status >= 500 ? { network: true } : { business: true });
+      return j;
+    },
+    async uploadVoice(blob, seconds, text, code, actor, roundId) {
+      const f = new FormData();
+      f.append('code', code); f.append('actor', actor); f.append('seconds', String(seconds)); if (text) f.append('text', text); if (roundId) f.append('round_id', roundId);
+      f.append('file', blob, 'voice');
+      const r = await raw(`${supabaseUrl}/functions/v1/comment`, { method: 'POST', headers: { apikey: supabaseAnonKey }, body: f });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Envoi impossible'), r.status >= 500 ? { network: true } : { business: true });
+      return j;
+    },
+    async deleteComment(id, code, actor) {
+      const r = await raw(`${supabaseUrl}/functions/v1/comment`, { method: 'POST', headers: hdr(), body: JSON.stringify({ action: 'delete', id, code, actor }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'Suppression impossible'), { business: true });
+    },
     // Fiches joueurs humoristiques : la base ne les renvoie qu'à l'admin, ou à tous quand le réglage « profiles_public » est activé
     profileIds: () => get('player_profiles?select=player_id'),
     async profile(id) { return (await call(`player_profiles?player_id=eq.${id}&select=*`))[0] || null; },
