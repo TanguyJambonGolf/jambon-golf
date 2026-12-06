@@ -1,14 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261206c';
-import { createDemoApi } from './demo.js?v=20261206c';
+import { createApi } from './api.js?v=20261206d';
+import { createDemoApi } from './demo.js?v=20261206d';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261206c';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261206d';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261206c';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206c';
+import { seasonStats, holeKind } from './stats.js?v=20261206d';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206d';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -226,8 +226,7 @@ function screenHome() {
   const today = localDate();
   // À venir et du jour d'abord (la plus proche en premier), puis les journées passées (la plus récente en premier)
   const upcoming = S.rounds.filter(r => r.played_on >= today).sort((a, b) => (a.played_on < b.played_on ? -1 : 1));
-  const past = S.rounds.filter(r => r.played_on < today).sort((a, b) => (a.played_on < b.played_on ? 1 : -1));
-  const list = [...upcoming, ...past].map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
+  const list = upcoming.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
   return `${pollCard()}${finaleCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
     ${weatherCard()}${photoHome()}${commentCard()}${pushCard()}
