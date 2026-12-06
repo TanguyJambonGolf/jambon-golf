@@ -209,3 +209,6 @@ body.xmas #snow { display:block; }
 #snow i { position:absolute; top:-30px; color:#fff; opacity:.8; font-style:normal; text-shadow:0 0 3px rgba(120,150,200,.8); animation:fall linear infinite; }
 @keyframes fall { to { transform:translateY(110vh) rotate(180deg); } }
 @media (prefers-reduced-motion:reduce) { #snow i, body.xmas header::before { animation:none; } }
+
+.sgs { position:relative; }
+.sgs .rc { position:absolute; top:-8px; right:1px; font-style:normal; font-size:18px; line-height:1; letter-spacing:-3px; color:var(--pinktext); font-weight:700; }

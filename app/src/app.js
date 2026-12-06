@@ -1,14 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261206f';
-import { createDemoApi } from './demo.js?v=20261206f';
+import { createApi } from './api.js?v=20261206g';
+import { createDemoApi } from './demo.js?v=20261206g';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261206f';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261206g';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261206f';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206f';
+import { seasonStats, holeKind } from './stats.js?v=20261206g';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206g';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -669,14 +669,14 @@ function screenCard() {
   const block = (hs, label) => `<div class="sg">
     ${hs.map(h => `<span class="sgn">${h.hole}</span>`).join('')}<span class="sgn">${label}</span>
     ${hs.map(h => `<span class="sgp">${h.par}</span>`).join('')}<span class="sgp"><b>${sum(hs, h => h.par)}</b></span>
-    ${hs.map(h => `<span class="sgs"><i class="${MARK[holeKind(h)] || ''}">${h.pickup ? '✕' : h.strokes == null ? '–' : h.strokes}</i></span>`).join('')}<span class="sgs"><b>${sum(hs, h => (!h.pickup && h.strokes != null ? h.strokes : 0))}</b></span>
+    ${hs.map(h => `<span class="sgs">${h.received > 0 ? `<em class="rc">${'•'.repeat(Math.min(h.received, 3))}</em>` : ''}<i class="${MARK[holeKind(h)] || ''}">${h.pickup ? '✕' : h.strokes == null ? '–' : h.strokes}</i></span>`).join('')}<span class="sgs"><b>${sum(hs, h => (!h.pickup && h.strokes != null ? h.strokes : 0))}</b></span>
     ${hs.map(h => `<span class="sgq">${h.done ? h.net : ''}</span>`).join('')}<span class="sgq"><b>${sum(hs, h => h.net)}</b></span></div>`;
   return `${back}
     <div class="card"><h2>${esc(p.display_name)}</h2>
     <p class="small">${esc(fmtDate(c.date))}${r?.courses?.name ? ' · ' + esc(r.courses.name) : ''} · HJ ${c.hj ?? '–'}</p>
     <p><b>${c.net} pts net</b> · ${c.gross} pts brut · ${c.strokes} coups</p>
     ${c.status !== 'validee' ? `<p class="note">${STATUS[c.status]}${c.played < 18 ? ` · ${c.played} trous joués` : ''}</p>` : ''}</div>
-    <div class="card"><p class="small">Trou, par, score, puis points net (ligne grise).</p>${block(c.perHole.slice(0, 9), 'Aller')}${block(c.perHole.slice(9), 'Retour')}
+    <div class="card"><p class="small">Trou, par, score, puis points net (ligne grise). Un point • = un coup reçu sur le trou, deux = deux coups.</p>${block(c.perHole.slice(0, 9), 'Aller')}${block(c.perHole.slice(9), 'Retour')}
       <p class="small legend"><i class="birdie">3</i> birdie · <i class="eagle">2</i> eagle ou mieux · <i class="bogey">5</i> bogey · <i class="dbl">6</i> double bogey ou pire, ✕ ramassé</p></div>`;
 }
 
