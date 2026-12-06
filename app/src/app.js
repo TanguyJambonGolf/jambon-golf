@@ -1,14 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261206d';
-import { createDemoApi } from './demo.js?v=20261206d';
+import { createApi } from './api.js?v=20261206e';
+import { createDemoApi } from './demo.js?v=20261206e';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261206d';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261206e';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261206d';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206d';
+import { seasonStats, holeKind } from './stats.js?v=20261206e';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206e';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -228,7 +228,14 @@ function screenHome() {
   const upcoming = S.rounds.filter(r => r.played_on >= today).sort((a, b) => (a.played_on < b.played_on ? -1 : 1));
   const list = upcoming.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
-  return `${pollCard()}${finaleCard()}<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée pour le moment. L\'admin doit préparer le tirage.</p>'}</div>
+  const off = !upcoming.length && today < '2027-01-14';
+  const recap = `<div class="card"><h2>🏁 Saison 2026 terminée</h2>
+    <p>Merci à tous : la saison est bouclée, rendez-vous pour la nouvelle saison qui démarre le <b>14 janvier 2027</b>. Le premier sondage arrive le samedi 9 janvier.</p>
+    <h3>Récap 2026</h3>
+    <p>🥇 <b>Rodolphe G</b> · 409 pts<br>🥈 Guillaume de G · 403 pts<br>🥉 Tanguy L T · 396 pts</p>
+    <p class="goal">🎯 Score à battre en 2027 : <b>409 points</b></p>
+    <p class="small">Le classement final 2026 reste consultable dans l'onglet Classement (flèche ‹ pour revenir à 2026). Les statistiques repartent à zéro en 2027.</p></div>`;
+  return `${pollCard()}${finaleCard()}${off ? recap : `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>`}
     ${weatherCard()}${photoHome()}${commentCard()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
