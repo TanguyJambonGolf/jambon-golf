@@ -1,13 +1,13 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261204b';
-import { createDemoApi } from './demo.js?v=20261204b';
+import { createApi } from './api.js?v=20261206a';
+import { createDemoApi } from './demo.js?v=20261206a';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261204b';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261206a';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261204b';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206a';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -19,7 +19,8 @@ const ls = window.localStorage;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const FIRST_YEAR = 2026;   // saison 2026 = historique importé de l'ancienne appli
-const seasonNow = () => Math.max(FIRST_YEAR, new Date().getFullYear());
+const SEASON_START = 2027;   // saison ouverte à partir du lancement : le classement arrive directement sur 2027 (2026 reste consultable avec ‹)
+const seasonNow = () => Math.max(FIRST_YEAR, SEASON_START, new Date().getFullYear());
 const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const STATUS = { en_cours: 'En cours', a_verifier: 'À vérifier', validee: 'Validée ✔' };
 
@@ -579,9 +580,9 @@ function screenRecap() {
 // ------------------------------------------------------------------ classement annuel et fiches
 function screenRanking() {
   const Y = S.yearData;
-  const head = `<div class="yearbar"><button data-act="year" data-d="-1" ${S.year <= FIRST_YEAR ? 'disabled' : ''}>‹</button><b>Saison ${S.year}</b><button data-act="year" data-d="1">›</button></div>`;
+  const head = `<div class="yearbar"><button data-act="year" data-d="-1" ${S.year <= FIRST_YEAR ? 'disabled' : ''}>‹</button><b>Saison ${S.year}</b><button data-act="year" data-d="1" ${S.year >= seasonNow() ? 'disabled' : ''}>›</button></div>`;
   if (!Y) return head + (S.online ? '<p class="center">Chargement…</p>' : '<div class="card"><p>Connexion requise pour afficher le classement.</p><button class="primary" data-act="ranking">Réessayer</button></div>');
-  const rows = Y.ranking.map(r => `<button class="rkrow" data-act="sheet" data-id="${esc(r.playerId)}"><span class="rkn">${r.rank}</span><span class="rkname">${esc(r.name)}${(() => { const f = playerForm(Y, r.playerId); return f ? ' <span title="' + f.label + '">' + f.icon + '</span>' : ''; })()}<br><small>net ${r.netTotal} (${r.netCards.length} carte${r.netCards.length > 1 ? 's' : ''}) · brut ${r.grossPoints}</small></span><span class="rkt">${r.total}</span></button>`).join('');
+  const rows = Y.ranking.filter(r => r.total > 0 || r.netCards.length || r.grossCard).map(r => `<button class="rkrow" data-act="sheet" data-id="${esc(r.playerId)}"><span class="rkn">${r.rank}</span><span class="rkname">${esc(r.name)}${(() => { const f = playerForm(Y, r.playerId); return f ? ' <span title="' + f.label + '">' + f.icon + '</span>' : ''; })()}<br><small>net ${r.netTotal} (${r.netCards.length} carte${r.netCards.length > 1 ? 's' : ''}) · brut ${r.grossPoints}</small></span><span class="rkt">${r.total}</span></button>`).join('');
   const ne = Y.nearest.map(r => `<div class="rk"><span>${r.rank}</span><span>${esc(r.name)}</span><span>${r.wins} nearest</span></div>`).join('');
   const gs = Y.guests.map(g => `<div class="rk"><span></span><span>${esc(g.player.display_name)}</span><span class="${g.atLimit ? 'err' : ''}">${g.count}/${g.limit} parties${g.exceeded ? ' · plafond dépassé' : g.atLimit ? ' · plafond atteint' : ''}</span></div>`).join('');
   const text = `🏆 Classement Les Jambons ${S.year}\n` + Y.ranking.filter(r => r.total > 0).map(r => `${r.rank}. ${r.name} : ${r.total} pts`).join('\n');
@@ -1176,7 +1177,7 @@ const actions = {
   'share-one': el => doShare([S.share.sets[+el.dataset.s].items[+el.dataset.i].file]),
   // classement
   ranking: () => openRanking(),
-  year: el => { const y = S.year + +el.dataset.d; if (y >= FIRST_YEAR) openRanking(y); },
+  year: el => { const y = S.year + +el.dataset.d; if (y >= FIRST_YEAR && y <= seasonNow()) openRanking(y); },
   sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : 'ranking'; if (!S.rounds.length) S.rounds = visibleRounds(await api.rounds().catch(() => [])); go('sheet'); loadProfile(S.sheetId); },
   'back-round': () => go('round'),
   'card-open': el => { S.cardId = el.dataset.card; go('card'); },
