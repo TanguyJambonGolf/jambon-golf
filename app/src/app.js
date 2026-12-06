@@ -1,14 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261206e';
-import { createDemoApi } from './demo.js?v=20261206e';
+import { createApi } from './api.js?v=20261206f';
+import { createDemoApi } from './demo.js?v=20261206f';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261206e';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261206f';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261206e';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206e';
+import { seasonStats, holeKind } from './stats.js?v=20261206f';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206f';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -180,6 +180,7 @@ setInterval(() => {
 
 // ------------------------------------------------------------------ affichage
 function render() {
+  xmasDecor();
   document.body?.classList.toggle('noz', ['hole', 'recap'].includes(S.screen));
   const y = window.scrollY;
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
@@ -222,6 +223,29 @@ function screenWho() {
     <div class="grid2">${reg.map(btn).join('')}</div>${gst.length ? `<h3>Invités</h3><div class="grid2">${gst.map(btn).join('')}</div>` : ''}</div>`;
 }
 
+// ---- Décor de fêtes TEMPORAIRE : s'éteint tout seul le 10/01/2027, avant la reprise de la ligue (14/01/2027).
+// À supprimer ensuite : cette section, l'appel xmasDecor() dans render(), festiveCard() dans screenHome() et le bloc « fêtes » de style.css.
+const festiveOn = () => { const t = localDate(); return t >= '2026-12-01' && t < '2027-01-10'; };
+function xmasDecor() {
+  const on = festiveOn();
+  document.body?.classList.toggle('xmas', on);
+  if (!document.body || !on || document.getElementById('snow')) return;
+  const snow = document.createElement('div'); snow.id = 'snow'; snow.setAttribute('aria-hidden', 'true');
+  snow.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 7) % 100}%;animation-duration:${9 + (i * 5) % 8}s;animation-delay:-${(i * 3) % 11}s;font-size:${10 + (i * 7) % 12}px">${i % 4 ? '❄' : '✦'}</i>`).join('');
+  document.body.appendChild(snow);
+}
+function festiveCard() {
+  const t = localDate();
+  if (t === '2026-12-25') return `<div class="card festive"><h2>🎅 Joyeux Noël, les Jambons !</h2>
+    <p>Aujourd'hui, le Père Noël ne joue pas au golf : il a déjà assez de mal à rentrer par la cheminée, et son handicap est de 54 depuis qu'il dépend des rennes pour les distances.</p>
+    <p>Mangez du jambon (évidemment), buvez avec modération, et surtout : <b>aucun mulligan sur la dinde</b>. Les cartes de score sont fermées, les coupes de champagne ouvertes. 🥂</p>
+    <p class="small">Que 2027 vous apporte des birdies, des fairways droits et zéro bunker. Rendez-vous le 14 janvier !</p></div>`;
+  if (t === '2027-01-01') return `<div class="card festive"><h2>🎆 Bonne année 2027 !</h2>
+    <p>Nouvelle année, nouveau compteur : tout le monde repart à 0 point, y compris Rodolphe (409 pts à battre, mais qui compte ?). Les bonnes résolutions du jour : jouer plus vite, ratisser les bunkers, et ne plus jamais dire « c'était juste un swing d'essai ».</p>
+    <p>Que cette année soit remplie de santé, de rires, de putts qui rentrent et de balles qui retombent sur le fairway. À vous tous, <b>bonne année</b> ! 🥂</p>
+    <p class="small">Le prochain rendez-vous : la reprise de la ligue le 14 janvier.</p></div>`;
+  return '';
+}
 function screenHome() {
   const today = localDate();
   // À venir et du jour d'abord (la plus proche en premier), puis les journées passées (la plus récente en premier)
@@ -235,7 +259,7 @@ function screenHome() {
     <p>🥇 <b>Rodolphe G</b> · 409 pts<br>🥈 Guillaume de G · 403 pts<br>🥉 Tanguy L T · 396 pts</p>
     <p class="goal">🎯 Score à battre en 2027 : <b>409 points</b></p>
     <p class="small">Le classement final 2026 reste consultable dans l'onglet Classement (flèche ‹ pour revenir à 2026). Les statistiques repartent à zéro en 2027.</p></div>`;
-  return `${pollCard()}${finaleCard()}${off ? recap : `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>`}
+  return `${festiveCard()}${pollCard()}${finaleCard()}${off ? recap : `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>`}
     ${weatherCard()}${photoHome()}${commentCard()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }

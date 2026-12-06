@@ -195,3 +195,17 @@ nav button { font-size:14px; }
 
 .stline { display:grid; grid-template-columns:repeat(5, 1fr); text-align:center; gap:4px; margin:6px 0; }
 .stline span { display:flex; flex-direction:column; } .stline b { font-size:22px; } .stline small { color:var(--muted); font-size:11px; }
+
+/* ---- fêtes de fin d'année (temporaire, voir app.js) ---- */
+body.xmas header { background:linear-gradient(#14213D, #1c2f55); }
+body.xmas header::before { content:''; position:absolute; left:0; right:0; bottom:4px; height:12px; pointer-events:none;
+  background:radial-gradient(circle at 10px 4px, #ff3b3b 0 4px, transparent 5px) 0 0/40px 12px, radial-gradient(circle at 30px 6px, #ffd84a 0 4px, transparent 5px) 0 0/40px 12px;
+  animation:twinkle 1.6s steps(2) infinite; }
+body.xmas header b::after { content:' 🎄'; }
+body.xmas .card.festive { border:2px solid #c0392b; background:linear-gradient(135deg, var(--surface), var(--pinksoft)); }
+@keyframes twinkle { 50% { opacity:.45; } }
+#snow { position:fixed; inset:0; pointer-events:none; z-index:50; overflow:hidden; display:none; }
+body.xmas #snow { display:block; }
+#snow i { position:absolute; top:-30px; color:#fff; opacity:.8; font-style:normal; text-shadow:0 0 3px rgba(120,150,200,.8); animation:fall linear infinite; }
+@keyframes fall { to { transform:translateY(110vh) rotate(180deg); } }
+@media (prefers-reduced-motion:reduce) { #snow i, body.xmas header::before { animation:none; } }
