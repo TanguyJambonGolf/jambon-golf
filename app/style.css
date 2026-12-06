@@ -182,3 +182,16 @@ nav button { font-size:14px; }
 #cmt-text { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; background:var(--surface); color:var(--t); }
 .recbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; } .recbar audio { flex:1; min-width:160px; }
 .recdot { width:12px; height:12px; border-radius:50%; background:#d00; animation:blink 1s infinite; } @keyframes blink { 50% { opacity:.25; } }
+
+/* carte de score : deux lignes de neuf trous, code couleur des scores */
+.sg { display:grid; grid-template-columns:repeat(10, 1fr); gap:6px 2px; text-align:center; margin:12px 0 18px; font-size:15px; align-items:center; }
+.sgn { color:var(--muted); font-size:13px; } .sgp { font-size:14px; } .sgq { color:var(--muted); font-size:12px; }
+.sgs i, .legend i { display:inline-block; min-width:28px; height:28px; line-height:24px; font-style:normal; font-weight:700; box-sizing:border-box; }
+.sgs i.birdie, .legend i.birdie { border:2px solid #2fb3c4; border-radius:50%; }
+.sgs i.eagle, .legend i.eagle { border:3px double #2fb3c4; border-radius:50%; line-height:22px; }
+.sgs i.bogey, .legend i.bogey { border:2px solid #dcae2f; border-radius:3px; }
+.sgs i.dbl, .legend i.dbl { border:4px double #c5551e; border-radius:3px; line-height:20px; }
+.legend i { min-width:24px; height:24px; line-height:20px; font-size:13px; margin:0 2px; } .legend { line-height:2; }
+
+.stline { display:grid; grid-template-columns:repeat(5, 1fr); text-align:center; gap:4px; margin:6px 0; }
+.stline span { display:flex; flex-direction:column; } .stline b { font-size:22px; } .stline small { color:var(--muted); font-size:11px; }

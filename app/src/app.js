@@ -1,13 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261206a';
-import { createDemoApi } from './demo.js?v=20261206a';
+import { createApi } from './api.js?v=20261206c';
+import { createDemoApi } from './demo.js?v=20261206c';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261206a';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261206c';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206a';
+import { seasonStats, holeKind } from './stats.js?v=20261206c';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206c';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -182,7 +183,7 @@ function render() {
   document.body?.classList.toggle('noz', ['hole', 'recap'].includes(S.screen));
   const y = window.scrollY;
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
-    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit, card: screenCard }[S.screen];
+    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit, card: screenCard, stats: screenStats }[S.screen];
   const showNav = !['loading', 'nocode', 'offline', 'who', 'hole', 'recap'].includes(S.screen);
   $app.innerHTML = header() + `<main class="${showNav ? 'withnav' : ''}">${fn()}</main>` + (showNav ? nav() : '') + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '') + photoViewer();
   window.scrollTo(0, y);
@@ -197,7 +198,7 @@ function header() {
 }
 
 function nav() {
-  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet', 'card'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
+  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet', 'card', 'stats'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
   const b = (id, label, act) => `<button class="${tab === id ? 'sel' : ''}" data-act="${act}">${label}</button>`;
   return `<nav>${b('rounds', 'Journées', 'home')}${b('ranking', 'Classement', 'ranking')}${b('gazette', 'Gazette', 'gaz-list')}${b('admin', 'Admin', 'admin')}</nav>`;
 }
@@ -591,6 +592,7 @@ function screenRanking() {
     ${rows || '<p>Aucune carte validée pour le moment.</p>'}
     ${isAdmin() ? `<button class="secondary" data-act="share-annual">Partager en images (WhatsApp)</button>
     <a class="btn" href="${esc(whatsappLink(text))}" target="_blank" rel="noopener">Partager en texte</a>` : ''}</div>
+    <div class="card"><button class="secondary" data-act="stats">📊 Statistiques de la saison ${seasonNow()}</button></div>
     <div class="card"><h3>Nearest (annuel)</h3>${ne || '<p>Aucun nearest pour le moment.</p>'}</div>
     ${gs ? `<div class="card"><h3>Invités</h3>${gs}</div>` : ''}`;
 }
@@ -618,29 +620,50 @@ function screenSheet() {
     <p class="goal">🎯 Score à battre : <b>${sh.lowestCounted ?? '–'}</b> <small>${sh.lowestCounted != null ? `(plus bas des ${sh.topN} cartes retenues)` : `(moins de ${sh.topN} cartes : tout score compte)`}</small></p>
     ${sh.pending ? `<p class="small">${sh.pending} carte(s) pas encore validée(s)</p>` : ''}`}</div>
     ${(() => { const b = finaleBlock(p.id, adm); return b ? `<div class="card"><h3>🏆 Finale</h3>${b}</div>` : ''; })()}
+    ${(() => {
+      if (p.is_guest || S.year < SEASON_START) return '';
+      const r = seasonStats(Y.cards.filter(c => c.playerId === p.id), [p]).rows[0];
+      return `<div class="card"><h3>📊 Statistiques ${S.year}</h3>${r ? `<div class="stline"><span><b>${r.eagle}</b><small>Eagle${r.eagle > 1 ? 's' : ''}</small></span><span><b>${r.birdie}</b><small>Birdie${r.birdie > 1 ? 's' : ''}</small></span><span><b>${r.par}</b><small>Par${r.par > 1 ? 's' : ''}</small></span><span><b>${r.bogey}</b><small>Bogey${r.bogey > 1 ? 's' : ''}</small></span><span><b>${r.double}</b><small>Double ou pire</small></span></div><p class="small">Sur ${r.cards} carte${r.cards > 1 ? 's' : ''} validée${r.cards > 1 ? 's' : ''} de la saison, score réel face au par.</p>` : '<p class="small">Pas encore de statistiques : elles démarrent avec les premières cartes validées de la saison.</p>'}</div>`;
+    })()}
     <div class="card"><h3>Cartes ${S.year}</h3>${list || '<p>Aucune carte.</p>'}</div>`;
 }
 
-// Détail d'une carte : trou par trou
+// Détail d'une carte : trou par trou, sur deux lignes (trous 1 à 9 puis 10 à 18) avec le code couleur des scores
+const MARK = { eagle: 'eagle', birdie: 'birdie', bogey: 'bogey', double: 'dbl', pickup: 'dbl' };
 function screenCard() {
   const Y = S.yearData, c = Y?.cards.find(x => x.id === S.cardId), p = c && S.players.find(x => x.id === c.playerId);
   const back = '<button class="link" data-act="card-back">‹ Retour</button>';
   if (!c || !p || !c.perHole) return `${back}<p class="center">Carte indisponible.</p>`;
   const r = S.rounds.find(x => x.id === c.roundId);
-  const sc = h => h.pickup ? '✕' : h.strokes == null ? '–' : h.strokes;
-  const cls = h => h.pickup || h.strokes == null ? '' : h.strokes <= h.par - 2 ? 'eagle' : h.strokes === h.par - 1 ? 'birdie' : h.strokes > h.par ? 'bogey' : '';
-  const row = h => `<tr><td>${h.hole}</td><td>${h.par}</td><td>${h.si}</td><td>${h.received ? '+' + h.received : h.received < 0 ? h.received : ''}</td><td class="sc-s ${cls(h)}">${sc(h)}</td><td><b>${h.done ? h.net : ''}</b></td><td>${h.done ? h.gross : ''}</td></tr>`;
-  const sub = (label, hs) => `<tr class="sub"><td colspan="2">${label}</td><td></td><td></td><td>${hs.reduce((t, h) => t + (!h.pickup && h.strokes != null ? h.strokes : 0), 0)}</td><td>${hs.reduce((t, h) => t + h.net, 0)}</td><td>${hs.reduce((t, h) => t + h.gross, 0)}</td></tr>`;
-  const a = c.perHole.slice(0, 9), b = c.perHole.slice(9);
+  const sum = (hs, f) => hs.reduce((t, h) => t + f(h), 0);
+  const block = (hs, label) => `<div class="sg">
+    ${hs.map(h => `<span class="sgn">${h.hole}</span>`).join('')}<span class="sgn">${label}</span>
+    ${hs.map(h => `<span class="sgp">${h.par}</span>`).join('')}<span class="sgp"><b>${sum(hs, h => h.par)}</b></span>
+    ${hs.map(h => `<span class="sgs"><i class="${MARK[holeKind(h)] || ''}">${h.pickup ? '✕' : h.strokes == null ? '–' : h.strokes}</i></span>`).join('')}<span class="sgs"><b>${sum(hs, h => (!h.pickup && h.strokes != null ? h.strokes : 0))}</b></span>
+    ${hs.map(h => `<span class="sgq">${h.done ? h.net : ''}</span>`).join('')}<span class="sgq"><b>${sum(hs, h => h.net)}</b></span></div>`;
   return `${back}
     <div class="card"><h2>${esc(p.display_name)}</h2>
     <p class="small">${esc(fmtDate(c.date))}${r?.courses?.name ? ' · ' + esc(r.courses.name) : ''} · HJ ${c.hj ?? '–'}</p>
     <p><b>${c.net} pts net</b> · ${c.gross} pts brut · ${c.strokes} coups</p>
     ${c.status !== 'validee' ? `<p class="note">${STATUS[c.status]}${c.played < 18 ? ` · ${c.played} trous joués` : ''}</p>` : ''}</div>
-    <div class="card"><table class="sc"><thead><tr><th>Trou</th><th>Par</th><th>Idx</th><th>Reçus</th><th>Score</th><th>Net</th><th>Brut</th></tr></thead><tbody>
-      ${a.map(row).join('')}${sub('Aller', a)}${b.map(row).join('')}${sub('Retour', b)}
-      <tr class="sub tot"><td colspan="2">Total</td><td></td><td></td><td>${c.strokes}</td><td>${c.net}</td><td>${c.gross}</td></tr></tbody></table>
-      <p class="small">✕ = ramassé (0 point). Reçus = coups rendus par ton handicap de jeu sur ce trou.</p></div>`;
+    <div class="card"><p class="small">Trou, par, score, puis points net (ligne grise).</p>${block(c.perHole.slice(0, 9), 'Aller')}${block(c.perHole.slice(9), 'Retour')}
+      <p class="small legend"><i class="birdie">3</i> birdie · <i class="eagle">2</i> eagle ou mieux · <i class="bogey">5</i> bogey · <i class="dbl">6</i> double bogey ou pire, ✕ ramassé</p></div>`;
+}
+
+// Statistiques de la saison en cours (les statistiques repartent à zéro avec 2027 ; l'historique 2026 reste en base)
+function screenStats() {
+  const Y = S.yearData;
+  const head = '<button class="link" data-act="ranking">‹ Classement</button>';
+  if (!Y) return head + '<p class="center">Chargement…</p>';
+  const st = seasonStats(Y.cards, S.players);
+  const lead = (label, l) => l ? `<p class="goal">${label} : <b>${l.names.map(esc).join(', ')}</b> <small>(${l.value})</small></p>` : '';
+  return `${head}<div class="card"><h2>Statistiques ${S.year}</h2>
+    <p class="small">Calculées sur les cartes validées jouées dans l'appli, score réel face au par.</p>
+    ${st.rows.length ? `${lead('🦅 Roi des eagles', st.leaders.eagle)}${lead('🐦 Roi des birdies', st.leaders.birdie)}${lead('⛳ Roi des pars', st.leaders.par)}${lead('💥 Roi du double (ou pire)', st.leaders.double)}${lead('🧤 Roi du ramassage', st.leaders.pickup)}`
+      : '<p>Pas encore de statistiques : elles démarrent avec les premières cartes validées de la saison.</p>'}</div>
+    ${st.rows.length ? `<div class="card"><table class="sc"><thead><tr><th style="text-align:left">Joueur</th><th>Car.</th><th>🦅</th><th>🐦</th><th>Par</th><th>Bog.</th><th>Dbl+</th><th>✕</th></tr></thead><tbody>
+      ${st.rows.map(r => `<tr><td style="text-align:left"><b>${esc(r.name)}</b></td><td>${r.cards}</td><td>${r.eagle}</td><td>${r.birdie}</td><td>${r.par}</td><td>${r.bogey}</td><td>${r.double}</td><td>${r.pickup}</td></tr>`).join('')}</tbody></table>
+      <p class="small">Car. = cartes · 🦅 eagles (ou mieux) · 🐦 birdies · Dbl+ = double bogey ou pire · ✕ = trous ramassés.</p></div>` : ''}`;
 }
 
 // ------------------------------------------------------------------ partage en images
@@ -1182,6 +1205,7 @@ const actions = {
   'back-round': () => go('round'),
   'card-open': el => { S.cardId = el.dataset.card; go('card'); },
   'card-back': () => go('sheet'),
+  stats: async () => { await loadYear(seasonNow()); go('stats'); },
   'profiles-toggle': () => {
     const on = !S.profilePublic;
     if (!window.confirm(on ? 'Rendre les fiches joueurs visibles par TOUS les joueurs ?' : 'Cacher de nouveau les fiches aux joueurs (tu les gardes de ton côté) ?')) return;
