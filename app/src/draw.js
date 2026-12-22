@@ -172,7 +172,21 @@ export function golfMail({ dateLabel, courseName, groups }) {
   return { subject, body };
 }
 
-export const mailtoLink = ({ to, subject, body }) => `mailto:${(to || '').trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+/** Adresses séparées par des virgules ou des points-virgules → liste propre. */
+export const splitMails = s => String(s || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+
+export const mailtoLink = ({ to, cc, subject, body }) => {
+  const ccs = splitMails(cc).join(',');
+  return `mailto:${splitMails(to).join(',')}?${ccs ? 'cc=' + encodeURIComponent(ccs).replace(/%2C/g, ',').replace(/%40/g, '@') + '&' : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+};
+
+/** Départs réservés à Mont Choisy pour la saison 2027 (courrier du golf) : premier départ selon la date, 5 départs de 8 min (13:02 à 13:34, ou 12:04 à 12:36 en été). */
+export function montChoisyStart(date) {
+  const d = String(date);
+  if ((d >= '2027-01-07' && d <= '2027-05-27') || (d >= '2027-09-02' && d <= '2027-11-25') || (d >= '2027-12-02' && d <= '2027-12-03')) return '13:02';
+  if (d >= '2027-06-03' && d <= '2027-08-26') return '12:04';
+  return null;
+}
 
 /** Code d'un nouvel invité (INV1, INV2...) sans doublon. */
 export function nextGuestCode(existingCodes) {

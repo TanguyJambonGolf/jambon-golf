@@ -194,3 +194,18 @@ test('météo du joueur : en début de saison, les cartes de la saison précéde
   assert.equal(f.icon, '☀️');   // 36, 28, 28 (30,7) contre 28, 28, 28 : +2,7
   assert.equal(playerForm({ cards: year.cards }, 'p1'), null);   // sans la saison précédente : pas assez de cartes
 });
+
+test('Mont Choisy 2027 : premiers départs selon la période', async () => {
+  const { montChoisyStart } = await import('../src/draw.js');
+  const eq = (a, b) => assert.equal(a, b);
+  eq(montChoisyStart('2027-01-07'), '13:02'); eq(montChoisyStart('2027-05-27'), '13:02');
+  eq(montChoisyStart('2027-06-03'), '12:04'); eq(montChoisyStart('2027-08-26'), '12:04');
+  eq(montChoisyStart('2027-09-02'), '13:02'); eq(montChoisyStart('2027-12-03'), '13:02');
+  eq(montChoisyStart('2027-01-01'), null);
+});
+
+test('mail au golf : destinataire et copies', async () => {
+  const { mailtoLink } = await import('../src/draw.js');
+  const l = mailtoLink({ to: 'a@x.mu', cc: 'b@x.mu, c@x.mu;d@x.mu', subject: 'S', body: 'B' });
+  assert.ok(l.startsWith('mailto:a@x.mu?cc=b@x.mu,c@x.mu,d@x.mu&subject=S'), l);
+});

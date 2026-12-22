@@ -1,16 +1,16 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261206g';
-import { createDemoApi } from './demo.js?v=20261206g';
+import { createApi } from './api.js?v=20261222a';
+import { createDemoApi } from './demo.js?v=20261222a';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261206g';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261222a';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261206g';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261206g';
+import { seasonStats, holeKind } from './stats.js?v=20261222a';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261222a';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, nextGuestCode } from './draw.js';
+import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
 import { draw as drawImage, toBlob, shareFiles, loadLogo, loadFonts } from './share.js';
@@ -840,14 +840,15 @@ async function loadContacts() {
   S.contacts = Object.fromEntries((await api.settings()).filter(x => x.key.startsWith('contact_')).map(x => [x.key.slice(8), x.value]));
 }
 
+const splitMailsView = x => String(x || '').split(/[,;\s]+/).filter(Boolean).join(', ');
 function golfSendBlock(v) {
   const c = S.contacts[v.round.course_id] || {};
   const { subject, body } = golfMail({ dateLabel: fmtDate(v.round.played_on), courseName: v.course.name,
     groups: v.groups.map(g => ({ time: g.teeTime ? String(g.teeTime).slice(0, 5) : '', players: g.members.map(m => m.name + (m.isGuest ? ' (invité)' : '')) })) });
-  const mail = mailtoLink({ to: c.email, subject, body });
+  const mail = mailtoLink({ to: c.email, cc: c.cc, subject, body });
   const wa = whatsappToLink(c.whatsapp, body);
   return `<h3>Envoyer le tirage au golf</h3>
-    <p class="small">${c.email ? 'E-mail : ' + esc(c.email) : 'Pas d\'e-mail enregistré pour ce golf : ton application mail s\'ouvrira sans destinataire.'}</p>
+    <p class="small">${c.email ? 'E-mail : ' + esc(c.email) + (c.cc ? '<br>En copie : ' + esc(splitMailsView(c.cc)) : '') : 'Pas d\'e-mail enregistré pour ce golf : ton application mail s\'ouvrira sans destinataire.'}</p>
     <a class="btn mail" href="${esc(mail)}">Envoyer par e-mail</a>
     ${c.whatsapp ? `<a class="btn secondary" href="${esc(wa)}" target="_blank" rel="noopener">Envoyer par WhatsApp (${esc(c.whatsapp)})</a>` : ''}
     <button class="link" data-act="contacts">Modifier les contacts des golfs</button>
@@ -858,6 +859,7 @@ function screenContacts() {
   if (!isAdmin()) return screenAdminLogin();
   const rows = S.courses.map(c => { const k = S.contacts[c.id] || {}; return `<div class="card"><b>${esc(c.name)}</b>
     <label class="fld">E-mail<input type="email" value="${esc(k.email || '')}" data-act="contact-set" data-c="${esc(c.id)}" data-f="email" placeholder="reservation@golf.mu"></label>
+    <label class="fld">En copie (CC), séparés par des virgules<input type="text" value="${esc(k.cc || '')}" data-act="contact-set" data-c="${esc(c.id)}" data-f="cc" placeholder="autre@golf.mu, autre2@golf.mu"></label>
     <label class="fld">WhatsApp (avec indicatif)<input type="tel" value="${esc(k.whatsapp || '')}" data-act="contact-set" data-c="${esc(c.id)}" data-f="whatsapp" placeholder="230 5xxx xxxx"></label></div>`; }).join('');
   return `<button class="link" data-act="admin">‹ Admin</button><h2>Contacts des golfs</h2>
     <p class="small">Utilisés par le bouton « Envoyer le tirage au golf » de l'écran de la journée. L'envoi se fait depuis ton application mail ou WhatsApp : tu vérifies et tu appuies sur envoyer.</p>${rows}`;
@@ -950,7 +952,14 @@ async function startDraw() {
   const pl = S.poll;
   const yes = new Set(S.pollAnswers.filter(a => a.answer === 'oui').map(a => a.player_id));
   S.draw = { date: pl ? pl.play_date : localDate(), courseId: pl && pl.course_id ? pl.course_id : course.id, pollYes: yes.size, start: c0.start || '13:00', interval: c0.interval || 8, format: 'auto', present: new Set(yes), last, groups: null, times: [], sel: null, forced: [], together: [[]] };
+  seasonTee(S.draw);
   render();
+}
+
+// Mont Choisy : horaire de départ réservé selon la date (calendrier 2027 du golf) ; ailleurs, horaire mémorisé
+function seasonTee(D) {
+  const st = D.courseId === 'mont_choisy' ? montChoisyStart(D.date) : null;
+  if (st) { D.start = st; D.interval = 8; }
 }
 
 function sizesNow() { try { return groupSizes(S.draw.present.size, S.draw.format); } catch { return []; } }
@@ -1320,6 +1329,7 @@ const changes = {
   'draw-field': el => {
     const D = S.draw, f = el.dataset.f; D[f] = el.value;
     if (f === 'courseId') { const c = S.drawCfg[D.courseId] || {}; D.start = c.start || '13:00'; D.interval = c.interval || 8; D.groups = null; D.forced = []; }
+    if (f === 'courseId' || f === 'date') { const b = D.start; seasonTee(D); if (D.start !== b && D.groups) { try { D.times = teeTimes(D.start, D.groups.length, D.interval); } catch { /* horaires inchangés */ } } }
     if (f === 'format') { D.groups = null; D.forced = []; }
     if (D.groups && ['start', 'interval'].includes(f)) { try { D.times = teeTimes(D.start, D.groups.length, D.interval); } catch (e) { toast(e.message); } }
     render();
