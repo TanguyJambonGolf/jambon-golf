@@ -1,16 +1,17 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261228d';
-import { createDemoApi } from './demo.js?v=20261228d';
+import { createApi } from './api.js?v=20261228e';
+import { createDemoApi } from './demo.js?v=20261228e';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261228d';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261228e';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261228d';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228d';
+import { seasonStats, holeKind } from './stats.js?v=20261228e';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228e';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { chouette } from './chouette.js?v=20261228d';
+import { matchplay } from './matchplay.js?v=20261228e';
+import { chouette } from './chouette.js?v=20261228e';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -534,7 +535,7 @@ function screenRound() {
     ${mine || adm ? `<div class="card"><h3>Index officiel du jour (groupe ${g.number})</h3><p class="small">${adm ? 'Index MGF, mis à jour automatiquement chaque jeudi matin. Tu peux le corriger ici (admin). Le handicap de jeu se recalcule tout seul.' : 'Index officiel MGF, mis à jour automatiquement chaque jeudi matin. Il n\'est pas modifiable ici.'}</p>${idx}</div>` : ''}
     <div class="card"><h3>Classement du jour ${done ? '' : '(provisoire)'}</h3>${rank || '<p>Pas encore de score.</p>'}</div>
     ${v.par3.length ? `<div class="card"><h3>Nearest</h3>${nearest}</div>` : ''}
-    ${v.round.game === 'chouette' ? chouetteCard(v) : ''}`;
+    ${v.round.game === 'chouette' ? chouetteCard(v) : v.round.game === 'matchplay' ? matchCard(v) : ''}`;
 }
 
 // Chouette à trois (partie privée) : 6 points par trou selon le classement en net (4 / 2 / 0, égalités partagées)
@@ -546,6 +547,21 @@ function chouetteCard(v) {
   return `<div class="card"><h3>🦉 Chouette</h3><p class="small">${r.played}/18 trous comptés · 6 points par trou : 4 au meilleur net, 2 au deuxième, 0 au troisième, égalités partagées. Handicap aux ¾.</p>
     <table class="sc"><thead><tr><th>Trou</th>${ms.map(m => `<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>${rows}
     <tr><td><b>Total</b></td>${r.totals.map(t => `<td><b>${t}</b>${r.played && t === lead ? ' 🏆' : ''}</td>`).join('')}</tr></tbody></table></div>`;
+}
+
+// Match play par équipe, meilleure balle en net (partie privée du 28/12/2026) : équipes fixées par noms
+const MATCH_TEAMS = [['Rodolphe G', 'Tanguy L T'], ['Guillaume de G', 'Clément de G']];
+function matchCard(v) {
+  const find = n => v.members.find(m => m.name === n);
+  const teams = MATCH_TEAMS.map(t => t.map(find));
+  if (teams.flat().some(m => !m)) return '';
+  const r = matchplay(teams.map(t => t.map(m => m.totals.perHole)));
+  const lab = teams.map(t => t.map(m => m.name.split(' ')[0] + (m.name.includes(' de ') ? ' dG' : '')).join(' + '));
+  const head = r.leader == null ? r.status : `${lab[r.leader]} · ${r.status}`;
+  const rows = r.holes.map(h => `<tr><td>${h.hole}</td><td>${h.winner == null ? '–' : h.winner === 0 ? '＝' : h.winner === 1 ? '◀' : '▶'}</td><td>${h.winner == null ? '' : h.diff === 0 ? 'AS' : (h.diff > 0 ? '◀ ' : '▶ ') + Math.abs(h.diff) + ' UP'}</td></tr>`).join('');
+  return `<div class="card"><h3>⚔️ Match play</h3><p><b>${esc(head)}</b></p>
+    <p class="small">◀ ${esc(lab[0])}<br>▶ ${esc(lab[1])}<br>Meilleure balle en net, ${r.played}/18 trous joués. ＝ trou partagé.</p>
+    <table class="sc"><thead><tr><th>Trou</th><th>Trou gagné par</th><th>Score du match</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function curGroup() { return S.view.groups[S.groupIdx] || { members: [] }; }
