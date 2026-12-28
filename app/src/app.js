@@ -1,16 +1,16 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261228c';
-import { createDemoApi } from './demo.js?v=20261228c';
+import { createApi } from './api.js?v=20261228d';
+import { createDemoApi } from './demo.js?v=20261228d';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261228c';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261228d';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261228c';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228c';
+import { seasonStats, holeKind } from './stats.js?v=20261228d';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228d';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { chouette } from './chouette.js?v=20261228c';
+import { chouette } from './chouette.js?v=20261228d';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -232,7 +232,7 @@ function xmasDecor() {
   document.body?.classList.toggle('xmas', on);
   if (!document.body || !on || document.getElementById('snow')) return;
   const snow = document.createElement('div'); snow.id = 'snow'; snow.setAttribute('aria-hidden', 'true');
-  snow.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 7) % 100}%;animation-duration:${9 + (i * 5) % 8}s;animation-delay:-${(i * 3) % 11}s;font-size:${10 + (i * 7) % 12}px">${i % 4 ? '❄' : '✦'}</i>`).join('');
+  snow.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 7) % 100}%;animation-duration:${9 + (i * 5) % 8}s;animation-delay:-${(i * 3) % 11}s;font-size:${14 + (i * 7) % 12}px">${i % 4 ? '☀️' : '🌞'}</i>`).join('');
   document.body.appendChild(snow);
 }
 function festiveCard() {

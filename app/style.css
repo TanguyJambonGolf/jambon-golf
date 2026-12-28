@@ -206,7 +206,7 @@ body.xmas .card.festive { border:2px solid #c0392b; background:linear-gradient(1
 @keyframes twinkle { 50% { opacity:.45; } }
 #snow { position:fixed; inset:0; pointer-events:none; z-index:50; overflow:hidden; display:none; }
 body.xmas #snow { display:block; }
-#snow i { position:absolute; top:-30px; color:#fff; opacity:.8; font-style:normal; text-shadow:0 0 3px rgba(120,150,200,.8); animation:fall linear infinite; }
+#snow i { position:absolute; top:-30px; color:#fff; opacity:.9; font-style:normal; animation:fall linear infinite; }
 @keyframes fall { to { transform:translateY(110vh) rotate(180deg); } }
 @media (prefers-reduced-motion:reduce) { #snow i, body.xmas header::before { animation:none; } }
 
