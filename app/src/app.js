@@ -1,15 +1,16 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261228b';
-import { createDemoApi } from './demo.js?v=20261228b';
+import { createApi } from './api.js?v=20261228c';
+import { createDemoApi } from './demo.js?v=20261228c';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261228b';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261228c';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261228b';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228b';
+import { seasonStats, holeKind } from './stats.js?v=20261228c';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228c';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
+import { chouette } from './chouette.js?v=20261228c';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -532,7 +533,19 @@ function screenRound() {
       ${adm ? `<button class="secondary" data-act="share-open">Partager en images (WhatsApp)</button>${golfSendBlock(v)}` : ''}</div>
     ${mine || adm ? `<div class="card"><h3>Index officiel du jour (groupe ${g.number})</h3><p class="small">${adm ? 'Index MGF, mis à jour automatiquement chaque jeudi matin. Tu peux le corriger ici (admin). Le handicap de jeu se recalcule tout seul.' : 'Index officiel MGF, mis à jour automatiquement chaque jeudi matin. Il n\'est pas modifiable ici.'}</p>${idx}</div>` : ''}
     <div class="card"><h3>Classement du jour ${done ? '' : '(provisoire)'}</h3>${rank || '<p>Pas encore de score.</p>'}</div>
-    ${v.par3.length ? `<div class="card"><h3>Nearest</h3>${nearest}</div>` : ''}`;
+    ${v.par3.length ? `<div class="card"><h3>Nearest</h3>${nearest}</div>` : ''}
+    ${v.round.game === 'chouette' ? chouetteCard(v) : ''}`;
+}
+
+// Chouette à trois (partie privée) : 6 points par trou selon le classement en net (4 / 2 / 0, égalités partagées)
+function chouetteCard(v) {
+  const ms = v.members.slice(0, 3), r = chouette(ms.map(m => ({ name: m.name, perHole: m.totals.perHole })));
+  if (!r) return '';
+  const lead = Math.max(...r.totals);
+  const rows = r.holes.map(h => `<tr><td>${h.hole}</td>${ms.map((_, i) => `<td>${h.pts ? h.pts[i] : '–'}</td>`).join('')}</tr>`).join('');
+  return `<div class="card"><h3>🦉 Chouette</h3><p class="small">${r.played}/18 trous comptés · 6 points par trou : 4 au meilleur net, 2 au deuxième, 0 au troisième, égalités partagées. Handicap aux ¾.</p>
+    <table class="sc"><thead><tr><th>Trou</th>${ms.map(m => `<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>${rows}
+    <tr><td><b>Total</b></td>${r.totals.map(t => `<td><b>${t}</b>${r.played && t === lead ? ' 🏆' : ''}</td>`).join('')}</tr></tbody></table></div>`;
 }
 
 function curGroup() { return S.view.groups[S.groupIdx] || { members: [] }; }
