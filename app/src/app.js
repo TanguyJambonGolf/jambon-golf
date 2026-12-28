@@ -1,14 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261222a';
-import { createDemoApi } from './demo.js?v=20261222a';
+import { createApi } from './api.js?v=20261228a';
+import { createDemoApi } from './demo.js?v=20261228a';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261222a';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261228a';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261222a';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261222a';
+import { seasonStats, holeKind } from './stats.js?v=20261228a';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228a';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -251,7 +251,7 @@ function screenHome() {
   // À venir et du jour d'abord (la plus proche en premier), puis les journées passées (la plus récente en premier)
   const upcoming = S.rounds.filter(r => r.played_on >= today).sort((a, b) => (a.played_on < b.played_on ? -1 : 1));
   const list = upcoming.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
-      <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
+      <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${r.is_test ? '🧪 Journée test · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
   const off = !upcoming.length && today < '2027-01-14';
   const recap = `<div class="card"><h2>🏁 Saison 2026 terminée</h2>
     <p>Merci à tous : la saison est bouclée, rendez-vous pour la nouvelle saison qui démarre le <b>14 janvier 2027</b>. Le premier sondage arrive le samedi 9 janvier.</p>
@@ -633,11 +633,11 @@ function screenSheet() {
   const sh = playerSheet(Y, p.id), adm = isAdmin();
   const roundName = c => { const r = S.rounds.find(x => x.id === c.roundId); return r?.courses?.name || ''; };
   const list = sh.cards.map(c => {
-    const tags = [c.mode === 'gross' && !c.replaced ? '<span class="tag gross">Gross</span>' : '', c.replaced ? '<span class="tag">Remplacée</span>' : '', sh.counted.has(c.id) ? '<span class="tag ok">Retenue</span>' : '',
+    const tags = [c.test ? '<span class="tag">🧪 Test · hors classement</span>' : '', c.mode === 'gross' && !c.replaced ? '<span class="tag gross">Gross</span>' : '', c.replaced ? '<span class="tag">Remplacée</span>' : '', sh.counted.has(c.id) ? '<span class="tag ok">Retenue</span>' : '',
       c.status !== 'validee' ? `<span class="tag warn">${STATUS[c.status]}</span>` : ''].join('');
     const act = adm && !c.imported && c.status === 'validee' && !p.is_guest && !(c.mode === 'gross' && !c.replaced) && !c.replaced ? `<button class="link" data-act="setgross" data-card="${esc(c.id)}">Définir comme carte gross</button>` : '';
     const gwS = grossWindow(S.rounds.find(x => x.id === c.roundId));
-    const mine = !adm && !c.imported && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && !c.finale && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
+    const mine = !adm && !c.imported && !c.test && p.id === S.actor && c.status === 'validee' && !p.is_guest && c.mode !== 'gross' && !c.replaced && !c.finale && gwS.open ? `<button class="link" data-act="my-gross" data-card="${esc(c.id)}">Compter en brut (${c.gross} pts brut · jusqu'au ${esc(gwS.until)})</button>` : '';
     const det = !c.imported && c.perHole && c.played > 0;
     return `<div class="row col${det ? ' tap' : ''}"${det ? ` data-act="card-open" data-card="${esc(c.id)}"` : ''}><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}${det ? '<small class="more">Voir la carte ›</small>' : ''}</div>${act}${mine}</div>`;
   }).join('');
@@ -645,7 +645,7 @@ function screenSheet() {
   return `${S.sheetFrom === 'round' && S.view ? '<button class="link" data-act="back-round">‹ Journée</button>' : '<button class="link" data-act="ranking">‹ Classement</button>'}
     ${fp ? ficheHtml(fp, p.display_name, fp.photo) : ''}
     <div class="card">${fp ? '' : `<h2>${esc(p.display_name)}</h2>`}${p.is_guest ? '<p class="note">Invité : pas de classement annuel.</p>' : `<p><b>${sh.row ? sh.row.total : 0} pts</b> · rang ${sh.row ? sh.row.rank : '-'}</p>
-    <p class="small">Parties jouées : <b>${sh.cards.filter(c => c.status === 'validee').length}</b> · Moyenne net : ${sh.average ?? '–'} · meilleure carte : ${sh.best ?? '–'}</p>
+    <p class="small">Parties jouées : <b>${sh.cards.filter(c => c.status === 'validee' && !c.test).length}</b> · Moyenne net : ${sh.average ?? '–'} · meilleure carte : ${sh.best ?? '–'}</p>
     ${(() => { const f = playerForm(Y, p.id); return f ? `<p class="goal">${f.icon} Forme : <b>${f.label}</b> <small>(${f.recent} pts de moyenne sur les 3 dernières cartes, contre ${f.before} avant)</small></p>` : ''; })()}
     <p class="goal">🎯 Score à battre : <b>${sh.lowestCounted ?? '–'}</b> <small>${sh.lowestCounted != null ? `(plus bas des ${sh.topN} cartes retenues)` : `(moins de ${sh.topN} cartes : tout score compte)`}</small></p>
     ${sh.pending ? `<p class="small">${sh.pending} carte(s) pas encore validée(s)</p>` : ''}`}</div>
@@ -951,12 +951,14 @@ async function startDraw() {
   await loadPoll();
   const pl = S.poll;
   const yes = new Set(S.pollAnswers.filter(a => a.answer === 'oui').map(a => a.player_id));
-  S.draw = { date: pl ? pl.play_date : localDate(), courseId: pl && pl.course_id ? pl.course_id : course.id, pollYes: yes.size, start: c0.start || '13:00', interval: c0.interval || 8, format: 'auto', present: new Set(yes), last, groups: null, times: [], sel: null, forced: [], together: [[]] };
+  S.draw = { date: pl ? pl.play_date : localDate(), courseId: pl && pl.course_id ? pl.course_id : course.id, pollYes: yes.size, start: c0.start || '13:00', interval: c0.interval || 8, format: 'auto', present: new Set(yes), last, groups: null, times: [], sel: null, forced: [], together: [[]], isTest: false };
+  S.draw.isTest = S.draw.date === TEST_ROUND_DATE;
   seasonTee(S.draw);
   render();
 }
 
 // Mont Choisy : horaire de départ réservé selon la date (calendrier 2027 du golf) ; ailleurs, horaire mémorisé
+const TEST_ROUND_DATE = '2027-01-07';   // première partie de la saison : test grandeur nature, hors classement
 function seasonTee(D) {
   const st = D.courseId === 'mont_choisy' ? montChoisyStart(D.date) : null;
   if (st) { D.start = st; D.interval = 8; }
@@ -1011,6 +1013,7 @@ function screenDraw() {
   const tile = p => { const gi = p.is_guest ? gInfo(p.id) : null; return `<label class="tile"><input type="checkbox" data-act="present" data-id="${esc(p.id)}" ${D.present.has(p.id) ? 'checked' : ''}><span>${esc(p.display_name)}${gi ? `<br><small class="${gi.atLimit ? 'err' : ''}">${gi.count}/${gi.limit} parties</small>` : ''}</span></label>`; };
   const form = `<div class="card"><h2>Nouvelle journée</h2>
     <label class="fld">Date<input type="date" data-act="draw-field" data-f="date" value="${esc(D.date)}"></label>
+    <label class="tile"><input type="checkbox" data-act="draw-test" ${D.isTest ? 'checked' : ''}><span>🧪 Journée test<br><small>Ne compte pas au classement annuel</small></span></label>
     <label class="fld">Parcours<select data-act="draw-field" data-f="courseId">${S.courses.map(c => `<option value="${esc(c.id)}" ${c.id === D.courseId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label class="fld">1er départ<input type="time" data-act="draw-field" data-f="start" value="${esc(D.start)}"></label>
     <label class="fld">Intervalle entre départs (minutes)<input type="number" min="1" max="60" inputmode="numeric" data-act="draw-field" data-f="interval" value="${esc(D.interval)}"></label>
@@ -1043,7 +1046,7 @@ function screenDraw() {
 async function saveDraw() {
   const D = S.draw, times = D.times;
   await adminDo(async () => {
-    const round = await api.createRound({ played_on: D.date, course_id: D.courseId });
+    const round = await api.createRound({ played_on: D.date, course_id: D.courseId, is_test: !!D.isTest });
     await api.saveDraw({ round_id: round.id, groups: D.groups.map((g, i) => ({ number: i + 1, tee_time: times[i], marker_player_id: g.markerId,
       members: g.players.map(p => { const tee = teesOf(D.courseId).find(t => t.id === p.teeId); const idx = Number.isFinite(p.index) ? p.index : 0; return { player_id: p.id, tee_id: p.teeId, index: idx, playing: hjFor(tee, idx) }; }) })) });
     await api.setRoundStatus(round.id, 'en_cours');
@@ -1069,6 +1072,7 @@ function screenAdminRound() {
       <button class="link" data-act="remove-part" data-id="${esc(m.participationId)}" ${m.totals.played ? 'disabled' : ''}>Retirer du tirage${m.totals.played ? ' (des scores existent)' : ''}</button></div>`;
   }).join('');
   return `<button class="link" data-act="round-back">‹ Journée</button><h2>Gérer la journée</h2><p class="small">${esc(fmtDate(v.round.played_on))} · ${esc(v.course.name)}</p>${blocks}
+    <div class="card"><label class="tile"><input type="checkbox" data-act="round-test" ${v.round.is_test ? 'checked' : ''}><span>🧪 Journée test<br><small>Ne compte pas au classement annuel ni aux statistiques</small></span></label></div>
     <div class="card"><button class="secondary" data-act="gaz-open">📰 Gazette de cette journée</button></div>
     <div class="card">${v.round.status === 'terminee' ? '<button class="secondary" data-act="round-status" data-st="en_cours">Rouvrir la journée</button>' : '<button class="primary" data-act="round-status" data-st="terminee">Terminer la journée</button>'}</div>`;
 }
@@ -1319,6 +1323,8 @@ const changes = {
     const hj = playingHandicap({ index: idx, slope: m.tee.slope, cr: Number(m.tee.cr), par: +el.dataset.par });
     addOp({ type: 'handicap', participation: m.participationId, index: idx, playing: hj });
   },
+  'round-test': el => adminDo(() => api.setRoundTest(S.roundId, el.checked), async () => { await reloadRound(); await loadYear(seasonNow()); render(); }),
+  'draw-test': el => { S.draw.isTest = el.checked; render(); },
   present: el => {
     const D = S.draw; if (el.checked) D.present.add(el.dataset.id); else D.present.delete(el.dataset.id);
     D.groups = null;
@@ -1329,6 +1335,7 @@ const changes = {
   'draw-field': el => {
     const D = S.draw, f = el.dataset.f; D[f] = el.value;
     if (f === 'courseId') { const c = S.drawCfg[D.courseId] || {}; D.start = c.start || '13:00'; D.interval = c.interval || 8; D.groups = null; D.forced = []; }
+    if (f === 'date') D.isTest = D.date === TEST_ROUND_DATE;
     if (f === 'courseId' || f === 'date') { const b = D.start; seasonTee(D); if (D.start !== b && D.groups) { try { D.times = teeTimes(D.start, D.groups.length, D.interval); } catch { /* horaires inchangés */ } } }
     if (f === 'format') { D.groups = null; D.forced = []; }
     if (D.groups && ['start', 'interval'].includes(f)) { try { D.times = teeTimes(D.start, D.groups.length, D.interval); } catch (e) { toast(e.message); } }

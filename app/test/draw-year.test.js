@@ -209,3 +209,18 @@ test('mail au golf : destinataire et copies', async () => {
   const l = mailtoLink({ to: 'a@x.mu', cc: 'b@x.mu, c@x.mu;d@x.mu', subject: 'S', body: 'B' });
   assert.ok(l.startsWith('mailto:a@x.mu?cc=b@x.mu,c@x.mu,d@x.mu&subject=S'), l);
 });
+
+test('journée test : visible mais hors classement, stats et nearest', async () => {
+  const { buildYear } = await import('../src/year.js');
+  const { seasonStats } = await import('../src/stats.js');
+  const players = [{ id: 'a', display_name: 'A', is_guest: false }];
+  const holes = Array.from({ length: 18 }, (_, i) => ({ course_id: 'c', hole_no: i + 1, par: 4, si: i + 1 }));
+  const mk = (rid, test) => ({ r: { id: rid, played_on: '2027-01-07', course_id: 'c', is_test: test }, p: { id: 'p' + rid, round_id: rid, player_id: 'a', playing_handicap: 0 }, c: { id: 'c' + rid, participation_id: 'p' + rid, status: 'validee', mode: 'net' } });
+  const t = mk('t', true), o = mk('o', false); o.r.played_on = '2027-01-14';
+  const hs = ['t', 'o'].flatMap(k => holes.map(h => ({ card_id: 'c' + k, hole_no: h.hole_no, strokes: 4, pickup: false })));
+  const y = buildYear({ rounds: [t.r, o.r], participations: [t.p, o.p], cards: [t.c, o.c], hole_scores: hs, holes, nearest: [], settings: [], history_scores: [] }, players, 2027);
+  assert.equal(y.cards.length, 2);
+  assert.equal(y.ranking[0].netCards.length, 1);
+  assert.equal(y.ranking[0].total, 36);
+  assert.equal(seasonStats(y.cards, players).rows[0].cards, 1);
+});

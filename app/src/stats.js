@@ -9,7 +9,7 @@ export function holeKind(h) {
 export function seasonStats(cards, players) {
   const by = new Map();
   for (const c of cards) {
-    if (c.status !== 'validee' || c.imported || !c.perHole) continue;
+    if (c.status !== 'validee' || c.imported || c.test || !c.perHole) continue;
     const p = players.find(x => x.id === c.playerId); if (!p || p.is_guest) continue;
     if (!by.has(p.id)) by.set(p.id, { playerId: p.id, name: p.display_name, cards: 0, eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0, pickup: 0 });
     const s = by.get(p.id); s.cards++;

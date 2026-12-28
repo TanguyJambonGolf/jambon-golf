@@ -142,10 +142,10 @@ export async function createDemoApi(storage) {
     isAdmin: () => !!st.admin,
     async adminLogin(email) { if (!email) throw fail('Saisis un e-mail'); st.admin = true; save(); },
     adminLogout() { st.admin = false; save(); },
-    async createRound({ played_on, course_id }) {
+    async createRound({ played_on, course_id, is_test = false }) {
       needAdmin();
       if (st.rounds.some(r => r.played_on === played_on)) throw fail('Une journée existe déjà à cette date');
-      const r = { id: uid('r'), played_on, status: 'preparation', course_id }; st.rounds.push(r); save(); return clone(r);
+      const r = { id: uid('r'), played_on, status: 'preparation', course_id, is_test }; st.rounds.push(r); save(); return clone(r);
     },
     async saveDraw({ round_id, groups }) {
       needAdmin();
@@ -207,6 +207,7 @@ export async function createDemoApi(storage) {
       if (answer) st.poll_answers.push({ poll_id, player_id, answer });
       save();
     },
+    async setRoundTest(id, is_test) { needAdmin(); st.rounds.find(r => r.id === id).is_test = !!is_test; save(); },
     async setRoundStatus(id, status) { needAdmin(); st.rounds.find(r => r.id === id).status = status; save(); },
     async photos() { return []; },
     async profileIds() { return []; },

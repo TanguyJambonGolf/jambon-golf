@@ -1,5 +1,5 @@
 // Données de l'année : classement annuel, fiches joueur, nearest annuel, suivi des invités. Pur, testable avec Node.
-import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261222a';
+import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20261228a';
 
 /**
  * data : { rounds[], participations[], cards[], hole_scores[], holes[], tees[], nearest[], settings[] }
@@ -31,7 +31,7 @@ export function buildYear(data, players, year) {
       id: c.id, playerId: pa.player_id, roundId: r.id, courseId: r.course_id, date: r.played_on, status: c.status, mode: c.mode,
       excludedFromNet: !!c.excluded_from_net, replaced: !!c.replaced, net: t.net, gross: t.gross, strokes: t.strokesTotal, played: t.played, perHole: t.perHole,
       hj: pa.playing_handicap, index: pa.handicap_index, double: false, doubleChoice: !!c.double_pts,
-      finale: finaleDates.includes(String(r.played_on).slice(0, 10)),
+      finale: finaleDates.includes(String(r.played_on).slice(0, 10)), test: !!r.is_test,
     });
   }
   markDoubles(cards);
@@ -44,15 +44,16 @@ export function buildYear(data, players, year) {
       excludedFromNet: !net, replaced: false, net: net ? h.points : 0, gross: net ? 0 : h.points, strokes: 0, played: 18, hj: null, index: null, imported: true,
     });
   }
-  const ranking = annualRanking(players.map(p => ({ id: p.id, name: p.display_name, isGuest: p.is_guest })), cards, { topN });
+  // Journée test (is_test) : visible dans les fiches, mais hors classement annuel, nearest annuel et plafond des invités
+  const ranking = annualRanking(players.map(p => ({ id: p.id, name: p.display_name, isGuest: p.is_guest })), cards.filter(c => !c.test), { topN });
 
-  const nearestEntries = data.nearest.filter(n => roundOf.has(n.round_id) && String(roundOf.get(n.round_id).played_on).slice(0, 4) === String(year))
+  const nearestEntries = data.nearest.filter(n => roundOf.has(n.round_id) && !roundOf.get(n.round_id).is_test && String(roundOf.get(n.round_id).played_on).slice(0, 4) === String(year))
     .map(n => ({ roundId: n.round_id, holeNo: n.hole_no, playerId: n.player_id, isGuest: !!pl.get(n.player_id)?.is_guest }))
     .concat((data.history_nearest || []).filter(n => String(n.played_on).slice(0, 4) === String(year))
       .map(n => ({ roundId: 'h-' + n.played_on, holeNo: n.seq, playerId: n.player_id, isGuest: false })));
   const nearest = nearestRanking(nearestEntries).map(r => ({ ...r, name: pl.get(r.playerId)?.display_name }));
 
-  const guestParts = data.participations.filter(p => pl.get(p.player_id)?.is_guest && roundOf.has(p.round_id))
+  const guestParts = data.participations.filter(p => pl.get(p.player_id)?.is_guest && roundOf.has(p.round_id) && !roundOf.get(p.round_id).is_test)
     .map(p => ({ guestId: p.player_id, roundId: p.round_id, date: roundOf.get(p.round_id).played_on }));
   const guests = players.filter(p => p.is_guest).map(g => ({ player: g, ...guestStatus(guestParts, g.id, year, guestLimit) })).filter(g => g.count > 0);
 
@@ -64,7 +65,7 @@ export function playerSheet(year, playerId) {
   const mine = year.cards.filter(c => c.playerId === playerId).sort((a, b) => (a.date < b.date ? 1 : -1));
   const row = year.ranking.find(r => r.playerId === playerId);
   const counted = new Set((row?.netCards || []).map(c => c.id));
-  const valid = mine.filter(c => c.status === 'validee');
+  const valid = mine.filter(c => c.status === 'validee' && !c.test);
   const netCards = valid.filter(c => c.mode === 'net' && !c.excludedFromNet && !c.replaced);
   return {
     row, counted, cards: mine,

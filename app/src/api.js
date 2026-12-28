@@ -75,7 +75,7 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
     deletePush: (endpoint, code, actor) => rpc('delete_push_subscription', { p_code: code, p_actor: actor, p_endpoint: endpoint }),
     polls: () => get('polls?select=*,courses(name)&order=play_date.desc&limit=4'),
     pollAnswers: id => get(`poll_answers?poll_id=eq.${id}`),
-    rounds: () => get('rounds?select=id,played_on,status,course_id,gross_choice_notified_at,visible_to,courses(name)&order=played_on.desc&limit=40'),
+    rounds: () => get('rounds?select=id,played_on,status,course_id,is_test,gross_choice_notified_at,visible_to,courses(name)&order=played_on.desc&limit=40'),
     async round(id) {
       const [rounds, groups, participations, nearest] = await Promise.all([
         get(`rounds?select=*,courses(id,name)&id=eq.${id}`), get(`groups?round_id=eq.${id}`),
@@ -146,7 +146,7 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
       if (!rows.length) { saveSession(null); throw Object.assign(new Error('Ce compte n\'est pas administrateur.'), { business: true }); }
     },
     adminLogout() { saveSession(null); },
-    async createRound({ played_on, course_id }) { return (await insert('rounds', [{ played_on, course_id, status: 'preparation' }]))[0]; },
+    async createRound({ played_on, course_id, is_test = false }) { return (await insert('rounds', [{ played_on, course_id, status: 'preparation', is_test }]))[0]; },
     async saveDraw({ round_id, groups }) {
       const gs = await insert('groups', groups.map(g => ({ round_id, number: g.number, tee_time: g.tee_time || null, marker_player_id: g.marker_player_id || null })));
       const byNumber = new Map(gs.map(g => [g.number, g.id]));
@@ -165,6 +165,7 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
     resetGross: (card, reason) => rpc('admin_reset_gross', { p_card: card, p_reason: reason }),
     adminCardStatus: (card, status) => patch('cards', `id=eq.${card}`, { status }),
     setRoundStatus: (id, status) => patch('rounds', `id=eq.${id}`, { status }),
+    setRoundTest: (id, is_test) => patch('rounds', `id=eq.${id}`, { is_test }),
     // Envoi de notifications (fonction Supabase « send-push », réservée à l'admin connecté)
     async notify(type, extra = {}, retry = true) {
       const r = await raw(`${supabaseUrl}/functions/v1/send-push`, { method: 'POST', headers: hdr(), body: JSON.stringify({ type, ...extra }) });
