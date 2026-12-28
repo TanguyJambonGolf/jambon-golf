@@ -1,14 +1,14 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261228a';
-import { createDemoApi } from './demo.js?v=20261228a';
+import { createApi } from './api.js?v=20261228b';
+import { createDemoApi } from './demo.js?v=20261228b';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261228a';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261228b';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261228a';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228a';
+import { seasonStats, holeKind } from './stats.js?v=20261228b';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228b';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
@@ -252,14 +252,15 @@ function screenHome() {
   const upcoming = S.rounds.filter(r => r.played_on >= today).sort((a, b) => (a.played_on < b.played_on ? -1 : 1));
   const list = upcoming.map(r => `<button class="row big ${r.played_on === today ? 'today' : ''}" data-act="round" data-id="${esc(r.id)}">
       <span><b>${esc(fmtDate(r.played_on))}</b><br><small>${finaleInfo()?.dates.includes(r.played_on) ? '🏆 Finale · ' : ''}${r.is_test ? '🧪 Journée test · ' : ''}${esc(r.courses?.name || '')} · ${{ preparation: 'tirage', en_cours: 'en cours', terminee: 'terminée' }[r.status] || ''}</small></span><span>${r.played_on === today ? 'Aujourd\'hui ›' : '›'}</span></button>`).join('');
-  const off = !upcoming.length && today < '2027-01-14';
+  const off = today < '2027-01-14';
+  const next7 = upcoming.some(r => r.is_test);
   const recap = `<div class="card"><h2>🏁 Saison 2026 terminée</h2>
-    <p>Merci à tous : la saison est bouclée, rendez-vous pour la nouvelle saison qui démarre le <b>14 janvier 2027</b>. Le premier sondage arrive le samedi 9 janvier.</p>
+    <p>Merci à tous : la saison est bouclée, la nouvelle saison démarre officiellement le <b>14 janvier 2027</b>. ${next7 ? 'Première partie le <b>jeudi 7 janvier</b> : une <b>journée test</b>, pour essayer l\'appli en vrai. Elle ne compte pas dans le classement annuel.' : 'Le premier sondage arrive le samedi 9 janvier.'}</p>
     <h3>Récap 2026</h3>
     <p>🥇 <b>Rodolphe G</b> · 409 pts<br>🥈 Guillaume de G · 403 pts<br>🥉 Tanguy L T · 396 pts</p>
     <p class="goal">🎯 Score à battre en 2027 : <b>409 points</b></p>
     <p class="small">Le classement final 2026 reste consultable dans l'onglet Classement (flèche ‹ pour revenir à 2026). Les statistiques repartent à zéro en 2027.</p></div>`;
-  return `${festiveCard()}${pollCard()}${finaleCard()}${off ? recap : `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>`}
+  return `${festiveCard()}${pollCard()}${finaleCard()}${off ? recap : ''}${list || !off ? `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>` : ''}
     ${weatherCard()}${photoHome()}${commentCard()}${pushCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
