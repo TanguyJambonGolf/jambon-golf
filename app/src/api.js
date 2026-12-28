@@ -88,7 +88,8 @@ export function createApi({ supabaseUrl, supabaseAnonKey }, storage = null) {
         ids.length ? getIn('cards', 'participation_id', ids) : [],
       ]);
       const hole_scores = cards.length ? await getIn('hole_scores', 'card_id', cards.map(c => c.id)) : [];
-      return { round, course: round.courses, holes, groups, participations, tees, cards, hole_scores, nearest };
+      const players = participations.length ? await getIn('players', 'id', [...new Set(participations.map(p => p.player_id))]).catch(() => []) : [];
+      return { round, course: round.courses, holes, groups, participations, tees, cards, hole_scores, nearest, players };
     },
     teeTimes: async id => (await get(`groups?round_id=eq.${id}&select=tee_time`)).map(g => g.tee_time).filter(Boolean),
     // Tirages passés (du plus ancien au plus récent) : historique importé + journées de la nouvelle appli, pour varier les groupes

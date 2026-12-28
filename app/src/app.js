@@ -1,17 +1,17 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261228e';
-import { createDemoApi } from './demo.js?v=20261228e';
+import { createApi } from './api.js?v=20261228f';
+import { createDemoApi } from './demo.js?v=20261228f';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261228e';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20261228f';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261228e';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228e';
+import { seasonStats, holeKind } from './stats.js?v=20261228f';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228f';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { matchplay } from './matchplay.js?v=20261228e';
-import { chouette } from './chouette.js?v=20261228e';
+import { matchplay } from './matchplay.js?v=20261228f';
+import { chouette } from './chouette.js?v=20261228f';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -138,7 +138,7 @@ async function refresh() {
   render();
 }
 
-function rebuild() { if (S.data) S.view = buildRoundView({ ...S.data, players: S.players }, queue.ops); }
+function rebuild() { if (S.data) S.view = buildRoundView({ ...S.data, players: [...S.players, ...(S.data.players || []).filter(x => !S.players.some(y => y.id === x.id))] }, queue.ops); }
 
 async function flush() {
   if (!queue.size) return;
