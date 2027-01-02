@@ -1,17 +1,17 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20261228f';
-import { createDemoApi } from './demo.js?v=20261228f';
+import { createApi } from './api.js?v=20270102a';
+import { createDemoApi } from './demo.js?v=20270102a';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20261228f';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20270102a';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind } from './stats.js?v=20261228f';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20261228f';
+import { seasonStats, holeKind, playerSeason } from './stats.js?v=20270102a';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20270102a';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { matchplay } from './matchplay.js?v=20261228f';
-import { chouette } from './chouette.js?v=20261228f';
+import { matchplay } from './matchplay.js?v=20270102a';
+import { chouette } from './chouette.js?v=20270102a';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -127,6 +127,14 @@ async function loadYear(y = S.year) {
   } catch { S.online = false; }
 }
 
+async function loadAllProfiles() {
+  try { for (const r of await api.profilesLight()) if (!S.profiles[r.player_id]) S.profiles[r.player_id] = { ...(S.profiles[r.player_id] || {}), ...r, light: true }; } catch { /* photos facultatives */ }
+}
+async function openPlayers() {
+  go('players');
+  if (!S.yearData || S.year !== seasonNow()) await loadYear(seasonNow());
+  await loadAllProfiles(); render();
+}
 async function openRanking(y = S.year) { S.yearData = null; go('ranking'); await loadYear(y); render(); }
 
 // ------------------------------------------------------------------ données et synchronisation
@@ -186,7 +194,7 @@ function render() {
   document.body?.classList.toggle('noz', ['hole', 'recap'].includes(S.screen));
   const y = window.scrollY;
   const fn = { loading: () => '<p class="center">Chargement…</p>', offline: screenOffline, nocode: screenNoCode, who: screenWho, home: screenHome, round: screenRound, hole: screenHole, recap: screenRecap,
-    ranking: screenRanking, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit, card: screenCard, stats: screenStats }[S.screen];
+    ranking: screenRanking, players: screenPlayers, sheet: screenSheet, share: screenShare, adminLogin: screenAdminLogin, admin: screenAdmin, draw: screenDraw, adminRound: screenAdminRound, guests: screenGuests, settings: screenSettings, code: screenCode, pollAdmin: screenPollAdmin, contacts: screenContacts, gazette: screenGazette, gazEdit: screenGazEdit, card: screenCard, stats: screenStats }[S.screen];
   const showNav = !['loading', 'nocode', 'offline', 'who', 'hole', 'recap'].includes(S.screen);
   $app.innerHTML = header() + `<main class="${showNav ? 'withnav' : ''}">${fn()}</main>` + (showNav ? nav() : '') + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '') + photoViewer();
   window.scrollTo(0, y);
@@ -201,9 +209,9 @@ function header() {
 }
 
 function nav() {
-  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['ranking', 'sheet', 'card', 'stats'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
+  const tab = ['home', 'round'].includes(S.screen) ? 'rounds' : ['sheet', 'card'].includes(S.screen) && S.sheetFrom === 'players' ? 'players' : ['players'].includes(S.screen) ? 'players' : ['ranking', 'sheet', 'card', 'stats'].includes(S.screen) ? 'ranking' : ['gazette', 'gazEdit'].includes(S.screen) ? 'gazette' : S.screen === 'share' ? (S.share?.from === 'ranking' ? 'ranking' : 'rounds') : 'admin';
   const b = (id, label, act) => `<button class="${tab === id ? 'sel' : ''}" data-act="${act}">${label}</button>`;
-  return `<nav>${b('rounds', 'Journées', 'home')}${b('ranking', 'Classement', 'ranking')}${b('gazette', 'Gazette', 'gaz-list')}${b('admin', 'Admin', 'admin')}</nav>`;
+  return `<nav>${b('rounds', 'Journées', 'home')}${b('ranking', 'Classement', 'ranking')}${b('players', 'Joueurs', 'players')}${b('gazette', 'Gazette', 'gaz-list')}${isAdmin() ? b('admin', 'Admin', 'admin') : ''}</nav>`;
 }
 
 function screenOffline() {
@@ -222,7 +230,8 @@ function screenWho() {
   const reg = S.players.filter(p => !p.is_guest), gst = S.players.filter(p => p.is_guest);
   const btn = p => `<button class="who ${p.id === S.actor ? 'sel' : ''}" data-act="pick" data-id="${esc(p.id)}">${esc(p.display_name)}</button>`;
   return `<div class="hero"><img class="biglogo" src="logo.png" alt="Jambon Golf"><p>Since 2019</p></div><div class="card"><h2>Qui es-tu ?</h2><p>Choisis ton nom, une seule fois. Il sera retenu sur ce téléphone.</p>
-    <div class="grid2">${reg.map(btn).join('')}</div>${gst.length ? `<h3>Invités</h3><div class="grid2">${gst.map(btn).join('')}</div>` : ''}</div>`;
+    <div class="grid2">${reg.map(btn).join('')}</div>${gst.length ? `<h3>Invités</h3><div class="grid2">${gst.map(btn).join('')}</div>` : ''}</div>
+    <p class="center"><button class="link" data-act="admin">Accès admin</button></p>`;
 }
 
 // ---- Décor de fêtes TEMPORAIRE : s'éteint tout seul le 10/01/2027, avant la reprise de la ligue (14/01/2027).
@@ -657,6 +666,19 @@ function screenRanking() {
     ${gs ? `<div class="card"><h3>Invités</h3>${gs}</div>` : ''}`;
 }
 
+function screenPlayers() {
+  const Y = S.yearData;
+  if (!Y) return '<p class="center">Chargement…</p>';
+  const list = S.players.filter(p => !p.is_guest).slice().sort((a, b) => a.display_name.localeCompare(b.display_name, 'fr'));
+  const rows = list.map(p => {
+    const fp = S.profiles[p.id], row = Y.ranking.find(r => r.playerId === p.id), b = playerSeason(Y, p.id);
+    const line = b ? `${b.days} partie${b.days > 1 ? 's' : ''} · ${b.wins} victoire${b.wins > 1 ? 's' : ''}${row && row.total > 0 ? ` · rang ${row.rank}` : ''}` : 'Pas encore de carte cette saison';
+    return `<button class="plrow" data-act="sheet" data-id="${esc(p.id)}"><span class="plph">${fp?.photo ? `<img src="${esc(fp.photo)}" alt="" loading="lazy">` : esc(p.display_name.slice(0, 1))}</span>
+      <span class="plname">${esc(p.display_name)}${fp?.nickname ? ` <small>« ${esc(fp.nickname)} »</small>` : ''}<br><small>${line}</small></span><span class="rkt">${row && row.total > 0 ? row.total : ''}</span></button>`;
+  }).join('');
+  return `<div class="card"><h2>Joueurs</h2><p class="small">Saison ${Y.year} · touche un joueur pour voir sa fiche et ses statistiques.</p>${rows}</div>`;
+}
+
 function screenSheet() {
   const Y = S.yearData, p = S.players.find(x => x.id === S.sheetId);
   if (!Y || !p) return '<p class="center">Chargement…</p>';
@@ -672,7 +694,7 @@ function screenSheet() {
     return `<div class="row col${det ? ' tap' : ''}"${det ? ` data-act="card-open" data-card="${esc(c.id)}"` : ''}><div class="rowtop"><span><b>${esc(fmtDate(c.date).replace(/^\w+ /, ''))}</b><br><small>${c.imported ? (c.mode === 'gross' ? 'Points brut (historique)' : 'Historique importé') : `${esc(roundName(c))} · HJ ${c.hj}`}</small></span><span class="pts">${c.imported && c.mode === 'gross' ? `${c.gross}<small> brut</small>` : `${c.net}<small> net</small>${c.imported ? '' : `<br><small>${c.gross} brut</small>`}`}</span></div><div>${tags}${det ? '<small class="more">Voir la carte ›</small>' : ''}</div>${act}${mine}</div>`;
   }).join('');
   const fp = S.profiles[p.id];
-  return `${S.sheetFrom === 'round' && S.view ? '<button class="link" data-act="back-round">‹ Journée</button>' : '<button class="link" data-act="ranking">‹ Classement</button>'}
+  return `${S.sheetFrom === 'round' && S.view ? '<button class="link" data-act="back-round">‹ Journée</button>' : S.sheetFrom === 'players' ? '<button class="link" data-act="players">‹ Joueurs</button>' : '<button class="link" data-act="ranking">‹ Classement</button>'}
     ${fp ? ficheHtml(fp, p.display_name, fp.photo) : ''}
     <div class="card">${fp ? '' : `<h2>${esc(p.display_name)}</h2>`}${p.is_guest ? '<p class="note">Invité : pas de classement annuel.</p>' : `<p><b>${sh.row ? sh.row.total : 0} pts</b> · rang ${sh.row ? sh.row.rank : '-'}</p>
     <p class="small">Parties jouées : <b>${sh.cards.filter(c => c.status === 'validee' && !c.test).length}</b> · Moyenne net : ${sh.average ?? '–'} · meilleure carte : ${sh.best ?? '–'}</p>
@@ -680,6 +702,14 @@ function screenSheet() {
     <p class="goal">🎯 Score à battre : <b>${sh.lowestCounted ?? '–'}</b> <small>${sh.lowestCounted != null ? `(plus bas des ${sh.topN} cartes retenues)` : `(moins de ${sh.topN} cartes : tout score compte)`}</small></p>
     ${sh.pending ? `<p class="small">${sh.pending} carte(s) pas encore validée(s)</p>` : ''}`}</div>
     ${(() => { const b = finaleBlock(p.id, adm); return b ? `<div class="card"><h3>🏆 Finale</h3>${b}</div>` : ''; })()}
+    ${(() => {
+      const b = p.is_guest ? null : playerSeason(Y, p.id);
+      if (!b) return '';
+      const cell = (v, l) => `<span><b>${v ?? '–'}</b><small>${l}</small></span>`;
+      return `<div class="card"><h3>🏌️ Bilan ${S.year}</h3><p class="small">D'après les cartes validées de la saison (hors journée test).</p>
+        <div class="stline s4">${cell(b.days, 'Parties')}${cell(b.wins, 'Victoires')}${cell(b.podiums, 'Podiums')}${cell(b.nearest, 'Nearest')}</div>
+        <div class="stline s4">${cell(b.avgNet, 'Net moy.')}${cell(b.bestNet, 'Meilleur net')}${cell(b.avgGross, 'Coups moy.')}${cell(b.bestGross, 'Meilleur brut')}</div></div>`;
+    })()}
     ${(() => {
       if (p.is_guest || S.year < SEASON_START) return '';
       const r = seasonStats(Y.cards.filter(c => c.playerId === p.id), [p]).rows[0];
@@ -1273,8 +1303,9 @@ const actions = {
   'share-one': el => doShare([S.share.sets[+el.dataset.s].items[+el.dataset.i].file]),
   // classement
   ranking: () => openRanking(),
+  players: () => openPlayers(),
   year: el => { const y = S.year + +el.dataset.d; if (y >= FIRST_YEAR && y <= seasonNow()) openRanking(y); },
-  sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : 'ranking'; if (!S.rounds.length) S.rounds = visibleRounds(await api.rounds().catch(() => [])); go('sheet'); loadProfile(S.sheetId); },
+  sheet: async el => { S.sheetId = el.dataset.id; S.sheetFrom = S.screen === 'round' ? 'round' : S.screen === 'players' ? 'players' : 'ranking'; if (!S.rounds.length) S.rounds = visibleRounds(await api.rounds().catch(() => [])); go('sheet'); loadProfile(S.sheetId); },
   'back-round': () => go('round'),
   'card-open': el => { S.cardId = el.dataset.card; go('card'); },
   'card-back': () => go('sheet'),

@@ -210,6 +210,7 @@ export async function createDemoApi(storage) {
     async setRoundTest(id, is_test) { needAdmin(); st.rounds.find(r => r.id === id).is_test = !!is_test; save(); },
     async setRoundStatus(id, status) { needAdmin(); st.rounds.find(r => r.id === id).status = status; save(); },
     async photos() { return []; },
+    async profilesLight() { return []; },
     async profileIds() { return []; },
     async profile() { return null; },
     async publicSetting() { return false; },
