@@ -1,5 +1,5 @@
 // Données de l'année : classement annuel, fiches joueur, nearest annuel, suivi des invités. Pur, testable avec Node.
-import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20270102c';
+import { cardTotals, annualRanking, nearestRanking, guestStatus, DEFAULTS } from '../../engine/engine.js?v=20270102d';
 
 /**
  * data : { rounds[], participations[], cards[], hole_scores[], holes[], tees[], nearest[], settings[] }
@@ -46,6 +46,15 @@ export function buildYear(data, players, year) {
   }
   // Journée test (is_test) : visible dans les fiches, mais hors classement annuel, nearest annuel et plafond des invités
   const ranking = annualRanking(players.map(p => ({ id: p.id, name: p.display_name, isGuest: p.is_guest })), cards.filter(c => !c.test), { topN });
+
+  // Progression depuis la journée précédente : classement avant la dernière journée validée, comparé au classement actuel
+  const doneDates = [...new Set(cards.filter(c => !c.test && c.status === 'validee').map(c => String(c.date).slice(0, 10)))].sort();
+  if (doneDates.length >= 2) {
+    const last = doneDates[doneDates.length - 1];
+    const before = annualRanking(players.map(p => ({ id: p.id, name: p.display_name, isGuest: p.is_guest })), cards.filter(c => !c.test && String(c.date).slice(0, 10) < last), { topN });
+    const prevRank = new Map(before.filter(r => r.total > 0).map(r => [r.playerId, r.rank]));
+    for (const r of ranking) r.move = r.total > 0 && prevRank.has(r.playerId) ? prevRank.get(r.playerId) - r.rank : null;
+  }
 
   const nearestEntries = data.nearest.filter(n => roundOf.has(n.round_id) && !roundOf.get(n.round_id).is_test && String(roundOf.get(n.round_id).played_on).slice(0, 4) === String(year))
     .map(n => ({ roundId: n.round_id, holeNo: n.hole_no, playerId: n.player_id, isGuest: !!pl.get(n.player_id)?.is_guest }))

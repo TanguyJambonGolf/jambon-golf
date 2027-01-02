@@ -224,3 +224,17 @@ test('journée test : visible mais hors classement, stats et nearest', async () 
   assert.equal(y.ranking[0].total, 36);
   assert.equal(seasonStats(y.cards, players).rows[0].cards, 1);
 });
+
+test('classement : progression depuis la journée précédente', () => {
+  const players = ['a', 'b', 'c'].map(id => ({ id, display_name: id.toUpperCase(), is_guest: false }));
+  // avant le 2026-03-01 : a 30, b 20 ; le 2026-03-01 : b 30 (total 50 > a 30), c 25 (nouveau)
+  const hs = [
+    { id: '1', played_on: '2026-02-01', player_id: 'a', kind: 'net', points: 30 }, { id: '2', played_on: '2026-02-01', player_id: 'b', kind: 'net', points: 20 },
+    { id: '3', played_on: '2026-03-01', player_id: 'b', kind: 'net', points: 30 }, { id: '4', played_on: '2026-03-01', player_id: 'c', kind: 'net', points: 25 },
+  ];
+  const y = buildYear({ rounds: [], participations: [], cards: [], hole_scores: [], holes: [], tees: [], nearest: [], settings: [], history_scores: hs, history_nearest: [] }, players, 2026);
+  const m = id => y.ranking.find(r => r.playerId === id).move;
+  assert.equal(m('b'), 1);      // 2e -> 1er
+  assert.equal(m('a'), -1);     // 1er -> 2e... c (25) reste derrière a (30)
+  assert.equal(m('c'), null);   // nouveau au classement
+});

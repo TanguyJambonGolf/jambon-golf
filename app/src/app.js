@@ -1,17 +1,17 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20270102c';
-import { createDemoApi } from './demo.js?v=20270102c';
+import { createApi } from './api.js?v=20270102d';
+import { createDemoApi } from './demo.js?v=20270102d';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20270102c';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20270102d';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind, playerSeason } from './stats.js?v=20270102c';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20270102c';
+import { seasonStats, holeKind, playerSeason } from './stats.js?v=20270102d';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20270102d';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { matchplay } from './matchplay.js?v=20270102c';
-import { chouette } from './chouette.js?v=20270102c';
+import { matchplay } from './matchplay.js?v=20270102d';
+import { chouette } from './chouette.js?v=20270102d';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -629,12 +629,13 @@ function screenRanking() {
   const Y = S.yearData;
   const head = `<div class="yearbar"><button data-act="year" data-d="-1" ${S.year <= FIRST_YEAR ? 'disabled' : ''}>‹</button><b>Saison ${S.year}</b><button data-act="year" data-d="1" ${S.year >= seasonNow() ? 'disabled' : ''}>›</button></div>`;
   if (!Y) return head + (S.online ? '<p class="center">Chargement…</p>' : '<div class="card"><p>Connexion requise pour afficher le classement.</p><button class="primary" data-act="ranking">Réessayer</button></div>');
-  const rows = Y.ranking.filter(r => r.total > 0 || r.netCards.length || r.grossCard).map(r => `<button class="rkrow" data-act="sheet" data-id="${esc(r.playerId)}"><span class="rkn">${r.rank}</span><span class="rkname">${esc(r.name)}${(() => { const f = playerForm(Y, r.playerId); return f ? ' <span title="' + f.label + '">' + f.icon + '</span>' : ''; })()}<br><small>net ${r.netTotal} (${r.netCards.length} carte${r.netCards.length > 1 ? 's' : ''}) · brut ${r.grossPoints}</small></span><span class="rkt">${r.total}</span></button>`).join('');
+  const rows = Y.ranking.filter(r => r.total > 0 || r.netCards.length || r.grossCard).map(r => `<button class="rkrow" data-act="sheet" data-id="${esc(r.playerId)}"><span class="rkn">${r.rank}</span><span class="rkname">${esc(r.name)}${(() => { const f = playerForm(Y, r.playerId); return f ? ' <span title="' + f.label + '">' + f.icon + '</span>' : ''; })()}<br><small>net ${r.netTotal} (${r.netCards.length} carte${r.netCards.length > 1 ? 's' : ''}) · brut ${r.grossPoints}</small></span><span class="rkm ${r.move > 0 ? 'up' : r.move < 0 ? 'down' : 'eq'}">${r.move == null ? '' : r.move > 0 ? '▲ ' + r.move : r.move < 0 ? '▼ ' + -r.move : '＝'}</span><span class="rkt">${r.total}</span></button>`).join('');
   const ne = Y.nearest.map(r => `<div class="rk"><span>${r.rank}</span><span>${esc(r.name)}</span><span>${r.wins} nearest</span></div>`).join('');
   const gs = Y.guests.map(g => `<div class="rk"><span></span><span>${esc(g.player.display_name)}</span><span class="${g.atLimit ? 'err' : ''}">${g.count}/${g.limit} parties${g.exceeded ? ' · plafond dépassé' : g.atLimit ? ' · plafond atteint' : ''}</span></div>`).join('');
   const text = `🏆 Classement Les Jambons ${S.year}\n` + Y.ranking.filter(r => r.total > 0).map(r => `${r.rank}. ${r.name} : ${r.total} pts`).join('\n');
   return `${head}<div class="card"><h2>Classement annuel</h2>
     <p class="small">Total = ${Y.topN} meilleures cartes net validées + points brut de la carte gross. Seules les cartes validées comptent.</p>
+    ${Y.ranking.some(r => r.move != null) ? '<p class="small">▲ ▼ : places gagnées ou perdues depuis la journée précédente · ＝ inchangé.</p>' : ''}
     ${rows || '<p>Aucune carte validée pour le moment.</p>'}
     ${isAdmin() ? `<button class="secondary" data-act="share-annual">Partager en images (WhatsApp)</button>
     <a class="btn" href="${esc(whatsappLink(text))}" target="_blank" rel="noopener">Partager en texte</a>` : ''}</div>

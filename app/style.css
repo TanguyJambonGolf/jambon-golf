@@ -68,7 +68,7 @@ nav button { flex:1; border-radius:0; background:var(--surface); padding:14px 4p
 nav button.sel { color:var(--pinktext); box-shadow:inset 0 3px 0 var(--pink); }
 .small { font-size:13px; color:var(--muted); }
 .yearbar { display:flex; justify-content:space-between; align-items:center; margin:6px 0; } .yearbar button { padding:8px 18px; font-size:20px; }
-.rkrow { display:grid; grid-template-columns:34px 1fr auto; gap:8px; align-items:center; width:100%; text-align:left; background:var(--surface); border-bottom:1px solid var(--line); border-radius:0; padding:10px 4px; }
+.rkrow { display:grid; grid-template-columns:34px 1fr 44px auto; gap:8px; align-items:center; width:100%; text-align:left; background:var(--surface); border-bottom:1px solid var(--line); border-radius:0; padding:10px 4px; }
 .rkn { font-weight:700; color:var(--pinktext); font-size:18px; } .rkt { font-weight:800; font-size:22px; }
 a.btn { display:block; text-align:center; text-decoration:none; background:#25d366; color:#04371c; font-weight:700; border-radius:12px; padding:14px; margin-top:10px; }
 a.btn.mail { background:var(--navy); color:#fff; }
@@ -202,3 +202,5 @@ nav button { font-size:14px; }
 .plph img { width:100%; height:100%; object-fit:cover; object-position:center 20%; }
 .plname small { color:var(--muted); }
 .stline.s4 { grid-template-columns:repeat(4, 1fr); }
+
+.rkm { font-size:13px; font-weight:700; text-align:center; } .rkm.up { color:#1e8e3e; } .rkm.down { color:#d93025; } .rkm.eq { color:var(--muted); }
