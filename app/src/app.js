@@ -1,17 +1,17 @@
 // Interface téléphone : lien -> choix du nom -> journées / saisie / classements / admin (tirage, gross, corrections).
 import { CONFIG } from '../config.js';
-import { createApi } from './api.js?v=20270102b';
-import { createDemoApi } from './demo.js?v=20270102b';
+import { createApi } from './api.js?v=20270102c';
+import { createDemoApi } from './demo.js?v=20270102c';
 import { createQueue } from './queue.js';
 import { buildRoundView, canEdit, canValidate, inDraw, stepScore, strokesReceived, crossScore } from './model.js';
-import { buildYear, playerSheet, playerForm } from './year.js?v=20270102b';
+import { buildYear, playerSheet, playerForm } from './year.js?v=20270102c';
 import { computeGazette } from './gazette.js';
 import { ficheHtml } from './fiche.js';
-import { seasonStats, holeKind, playerSeason } from './stats.js?v=20270102b';
-import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20270102b';
+import { seasonStats, holeKind, playerSeason } from './stats.js?v=20270102c';
+import { compressPhoto, photosOfDay, photoStamp, photoDay } from './photos.js?v=20270102c';
 import { loadWeather, windowForecast, playWindow, DEFAULT_WINDOW, windFrom, arrowRotation, windForce, sky, DEFAULT_COURSE } from './weather.js';
-import { matchplay } from './matchplay.js?v=20270102b';
-import { chouette } from './chouette.js?v=20270102b';
+import { matchplay } from './matchplay.js?v=20270102c';
+import { chouette } from './chouette.js?v=20270102c';
 import { makeGroups, pairHistory, diversityReport, groupSizes, teeTimes, whatsappText, whatsappLink, whatsappToLink, golfMail, mailtoLink, montChoisyStart, nextGuestCode } from './draw.js';
 import { holePoints, playingHandicap } from '../../engine/engine.js';
 import { prepDay, prepNearestDay, prepNearestAnnual, prepAnnual, prepDraw } from './sharedata.js';
@@ -247,8 +247,9 @@ function screenHome() {
     <p>🥇 <b>Rodolphe G</b> · 409 pts<br>🥈 Guillaume de G · 403 pts<br>🥉 Tanguy L T · 396 pts</p>
     <p class="goal">🎯 Score à battre en 2027 : <b>409 points</b></p>
     <p class="small">Le classement final 2026 reste consultable dans l'onglet Classement (flèche ‹ pour revenir à 2026). Les statistiques repartent à zéro en 2027.</p></div>`;
-  return `${pollCard()}${finaleCard()}${off ? recap : ''}${list || !off ? `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>` : ''}
-    ${weatherCard()}${photoHome()}${commentCard()}${pushCard()}
+  // Ordre : la prochaine journée d'abord, puis ce qui demande une action (sondage, finale, notifications), puis l'info (récap, météo, photos, commentaires)
+  return `${list || !off ? `<div class="card"><h2>Journées</h2>${list || '<p>Aucune journée à venir pour le moment.</p>'}</div>` : ''}${pollCard()}${finaleCard()}${pushCard()}${off ? recap : ''}
+    ${weatherCard()}${photoHome()}${commentCard()}
     ${api.demo ? '<p class="note">Mode démo : données fictives, uniquement dans ce téléphone. <button class="link" data-act="demoreset">Remettre à zéro</button></p>' : ''}`;
 }
 
